@@ -201,10 +201,13 @@
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
 
+  const pathRole = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const initialRole = ['admin', 'employee', 'customer'].includes(pathRole) ? pathRole : 'admin';
+
   const state = {
     data: saved?.data || createSeed(),
     currentUserId: saved?.currentUserId || null,
-    selectedLoginRole: 'admin',
+    selectedLoginRole: initialRole,
     showPassword: false,
     loginError: null,
     forgotOpen: false,
