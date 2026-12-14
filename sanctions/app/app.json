@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Sanctions",
+    "slug": "sanctions-portal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sanctions",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000,
+      "url": "https://u.expo.dev/00000000-0000-0000-0000-000000000000"
+    },
+    "splash": {
+      "backgroundColor": "#081528",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.codtech.sanctions"
+    },
+    "android": {
+      "package": "com.codtech.sanctions",
+      "adaptiveIcon": {
+        "backgroundColor": "#081528"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-updates"
+    ],
+    "extra": {
+      "otaProvider": "expo-updates",
+      "company": "CODTECH IT SOLUTIONS PRIVATE LIMITED"
+    }
+  }
+}
