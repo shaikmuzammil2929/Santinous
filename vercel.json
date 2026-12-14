@@ -1,0 +1,11 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/sanctions/website/index.html" },
+    { "source": "/css/(.*)", "destination": "/sanctions/website/css/$1" },
+    { "source": "/js/(.*)", "destination": "/sanctions/website/js/$1" },
+    { "source": "/app", "destination": "/sanctions/app/preview.html" },
+    { "source": "/preview.css", "destination": "/sanctions/app/preview.css" },
+    { "source": "/preview.js", "destination": "/sanctions/app/preview.js" },
+    { "source": "/app/(.*)", "destination": "/sanctions/app/$1" }
+  ]
+}
