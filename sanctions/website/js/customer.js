@@ -1,21 +1,22 @@
 (function () {
   const S = window.SanctionsStore;
+  const M = window.SanctionsMedia;
 
   const CUST_SIDEBAR = [
-    ['dashboard', '🏠', 'Home'],
-    ['projects', '📚', 'Projects'],
-    ['documents', '📄', 'Documents'],
-    ['payments', '💳', 'Payments'],
-    ['queries', '💬', 'Queries & Support'],
-    ['profile', '👤', 'Profile'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'Projects'],
+    ['documents', M.I('documents'), 'Documents'],
+    ['payments', M.I('payments'), 'Payments'],
+    ['queries', M.I('queries'), 'Queries & Support'],
+    ['profile', M.I('employees'), 'Profile'],
   ];
 
   const CUST_FOOTER = [
-    ['dashboard', '🏠', 'Home'],
-    ['projects', '📚', 'Projects'],
-    ['documents', '📄', 'Documents'],
-    ['payments', '💳', 'Payments'],
-    ['profile', '👤', 'Profile'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'Projects'],
+    ['documents', M.I('documents'), 'Documents'],
+    ['payments', M.I('payments'), 'Payments'],
+    ['profile', M.I('employees'), 'Profile'],
   ];
 
   function renderCustomerPage(user) {

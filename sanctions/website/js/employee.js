@@ -1,24 +1,25 @@
 (function () {
   const S = window.SanctionsStore;
+  const M = window.SanctionsMedia;
 
   const EMP_SIDEBAR = [
-    ['dashboard', '🏠', 'Home'],
-    ['projects', '📚', 'My Projects'],
-    ['tasks', '☑️', 'My Tasks'],
-    ['approvals', '🛡️', 'Approvals & Updates'],
-    ['siteVisits', '📍', 'Site Visits'],
-    ['documents', '📄', 'Documents & Drawings'],
-    ['queries', '💬', 'Queries & Objections'],
-    ['attendance', '🗓️', 'Attendance'],
-    ['profile', '👤', 'My Profile'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'My Projects'],
+    ['tasks', M.I('tasks'), 'My Tasks'],
+    ['approvals', M.I('approvals'), 'Approvals & Updates'],
+    ['siteVisits', M.I('siteVisits'), 'Site Visits'],
+    ['documents', M.I('documents'), 'Documents & Drawings'],
+    ['queries', M.I('queries'), 'Queries & Objections'],
+    ['attendance', M.I('attendance'), 'Attendance'],
+    ['profile', M.I('employees'), 'My Profile'],
   ];
 
   const EMP_FOOTER = [
-    ['dashboard', '🏠', 'Home'],
-    ['projects', '📚', 'Projects'],
-    ['tasks', '☑️', 'Tasks'],
-    ['approvals', '🛡️', 'Approvals'],
-    ['profile', '👤', 'Profile'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'Projects'],
+    ['tasks', M.I('tasks'), 'Tasks'],
+    ['approvals', M.I('approvals'), 'Approvals'],
+    ['profile', M.I('employees'), 'Profile'],
   ];
 
   function renderEmployeePage(user) {

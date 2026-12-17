@@ -1,5 +1,6 @@
 (function () {
-  const STORAGE_KEY = 'sanctions_arch_portal_v1';
+  const STORAGE_KEY = 'sanctions_arch_portal_v2';
+  const M = window.SanctionsMedia;
 
   const LOGO_SVG = (size = 28) => `
     <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
@@ -9,33 +10,12 @@
       <path d="M6 54H58" stroke="#86efac" stroke-width="3.2" stroke-linecap="round"/>
     </svg>`;
 
-  const BUILDING_IMG_SVG = (label = 'Residential') => `data:image/svg+xml;utf8,${encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150">
-      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="100%" stop-color="#e0f2fe"/></linearGradient></defs>
-      <rect width="220" height="150" fill="url(#sky)"/>
-      <rect x="0" y="122" width="220" height="28" fill="#cbd5e1"/>
-      <rect x="36" y="34" width="148" height="88" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
-      <rect x="48" y="46" width="52" height="30" fill="#1e3a5f"/>
-      <rect x="114" y="46" width="56" height="30" fill="#334155"/>
-      <rect x="48" y="86" width="52" height="36" fill="#0f172a"/>
-      <rect x="114" y="86" width="56" height="36" fill="#e2e8f0" stroke="#94a3b8"/>
-      <rect x="28" y="30" width="164" height="8" rx="2" fill="#334155"/>
-      <circle cx="24" cy="108" r="14" fill="#16a34a"/>
-      <circle cx="196" cy="104" r="16" fill="#15803d"/>
-      <text x="110" y="140" font-family="sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">${label}</text>
-    </svg>`)}`;
+  const BUILDING_IMG_SVG = (label = 'Residential', loc = 'Andhra Pradesh', id = 'proj') =>
+    M.generateRelatedSectionPhoto({ id, title: label, location: loc, section: 'All Projects' });
 
-  const SITE_PHOTO_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140">
-      <rect width="240" height="140" fill="#dbeafe"/>
-      <rect y="95" width="240" height="45" fill="#92400e" opacity="0.28"/>
-      <rect x="42" y="46" width="156" height="60" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
-      <line x1="65" y1="22" x2="65" y2="106" stroke="#475569" stroke-width="4"/>
-      <line x1="105" y1="22" x2="105" y2="106" stroke="#475569" stroke-width="4"/>
-      <line x1="145" y1="22" x2="145" y2="106" stroke="#475569" stroke-width="4"/>
-      <line x1="185" y1="22" x2="185" y2="106" stroke="#475569" stroke-width="4"/>
-      <rect x="42" y="46" width="156" height="10" fill="#64748b"/>
-    </svg>`)}`;
+  const SITE_PHOTO_SVG = M.generateRelatedSectionPhoto({
+    id: 'sv-default', title: 'Site Inspection & Verification', location: 'Guntur, AP', section: 'Site Visits',
+  });
 
   const PIPELINE_STAGES = [
     'Deal Won / Advance Received',
@@ -100,7 +80,7 @@
         sitePlanType: 'Single Building', siteArea: '2400 sq.ft', builtUpArea: '4800 sq.ft', floors: 'G+2', blocks: 1,
         floorPlanType: 'Duplex + Typical', stiltFloor: 'Parking', typicalFloors: '2 Floors', basement: 'No',
         constructionNotes: 'Setback 5ft front, 3ft sides.', customerIds: ['cust-1'], managerId: 'emp-3',
-        employeeIds: ['emp-1', 'emp-2', 'emp-3'], coverImg: BUILDING_IMG_SVG('Residential'),
+        employeeIds: ['emp-1', 'emp-2', 'emp-3'], coverImg: BUILDING_IMG_SVG('Residential Building Approval', 'Guntur, Andhra Pradesh', 'PRJ-2025-001'),
         milestones: [
           { name: 'Site Verification', date: '20 Jan 2025', state: 'done', assignee: 'Arjun' },
           { name: 'Documents Received', date: '22 Jan 2025', state: 'done', assignee: 'Karthik Rao' },
@@ -122,7 +102,7 @@
         sitePlanType: 'Single Building', siteArea: '6000 sq.ft', builtUpArea: '18000 sq.ft', floors: 'G+4', blocks: 1,
         floorPlanType: 'Open Commercial', stiltFloor: 'Yes', typicalFloors: '4 Floors', basement: 'Yes',
         constructionNotes: 'Basement parking + fire staircase.', customerIds: ['cust-2'], managerId: 'emp-3',
-        employeeIds: ['emp-1', 'emp-2'], coverImg: BUILDING_IMG_SVG('Commercial'),
+        employeeIds: ['emp-1', 'emp-2'], coverImg: BUILDING_IMG_SVG('Commercial Building Design', 'Vijayawada, AP', 'PRJ-2025-002'),
         milestones: [
           { name: 'Site Verification', date: '10 Jan 2025', state: 'done', assignee: 'Arjun' },
           { name: 'Design & Drawings', date: '30 Jan 2025', state: 'active', assignee: 'Priya Sharma' },
@@ -138,7 +118,7 @@
         sitePlanType: 'Multiple Blocks', siteArea: '15000 sq.ft', builtUpArea: '42000 sq.ft', floors: 'S+5', blocks: 2,
         floorPlanType: '3BHK Typical', stiltFloor: 'Yes', typicalFloors: '5 Floors', basement: 'Yes',
         constructionNotes: 'Dual block layout with 12m road.', customerIds: ['cust-1', 'cust-3'], managerId: 'emp-3',
-        employeeIds: ['emp-1', 'emp-2', 'emp-3'], coverImg: BUILDING_IMG_SVG('Apartment'),
+        employeeIds: ['emp-1', 'emp-2', 'emp-3'], coverImg: BUILDING_IMG_SVG('Apartment Plan Approval', 'Hyderabad, TS', 'PRJ-2025-003'),
         milestones: [{ name: 'Drawing Submission', date: '02 Feb 2025', state: 'done', assignee: 'Priya Sharma' }],
         snagList: [], mom: [], changeRequests: [],
       },
@@ -158,7 +138,7 @@
           floorPlanType: 'Standard', stiltFloor: 'No', typicalFloors: '1', basement: 'No',
           constructionNotes: '', customerIds: [i === 3 ? 'cust-1' : `cust-${(i % 40) + 2}`],
           managerId: 'emp-3', employeeIds: i < 2 ? ['emp-1'] : [`emp-${(i % 15) + 2}`],
-          coverImg: BUILDING_IMG_SVG('Project'), milestones: [], snagList: [], mom: [], changeRequests: [],
+          coverImg: BUILDING_IMG_SVG(st === 'Completed' ? `Villa Approval #${i + 1}` : st === 'On Hold' ? `Layout Hold #${i + 1}` : `Building Project #${i + 4}`, 'Andhra Pradesh', `PRJ-2025-${String(i + 4).padStart(3, '0')}`), milestones: [], snagList: [], mom: [], changeRequests: [],
         };
       })
     ];

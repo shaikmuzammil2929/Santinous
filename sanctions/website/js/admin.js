@@ -1,31 +1,32 @@
 (function () {
   const S = window.SanctionsStore;
+  const M = window.SanctionsMedia;
 
   const ADMIN_SIDEBAR = [
-    ['dashboard', '🏠', 'Dashboard'],
-    ['projects', '📚', 'All Projects'],
-    ['createProject', '⊞', 'Create Project'],
-    ['pipelines', '▥', 'Project Pipelines'],
-    ['customers', '👥', 'Customers'],
-    ['employees', '👤', 'Employees'],
-    ['tasks', '☑️', 'Task Management'],
-    ['approvals', '🛡️', 'Update Approvals'],
-    ['schedule', '📅', 'Project Schedule'],
-    ['siteVisits', '📍', 'Site Visits'],
-    ['documents', '📄', 'Documents & Drawings'],
-    ['queries', '💬', 'Queries & Objections'],
-    ['attendance', '🗓️', 'Attendance'],
-    ['payments', '💳', 'Accounts & Payments'],
-    ['reports', '📊', 'Reports & Analytics'],
-    ['settings', '⚙️', 'Settings'],
+    ['dashboard', M.I('dashboard'), 'Dashboard'],
+    ['projects', M.I('projects'), 'All Projects'],
+    ['createProject', M.I('createProject'), 'Create Project'],
+    ['pipelines', M.I('pipelines'), 'Project Pipelines'],
+    ['customers', M.I('customers'), 'Customers'],
+    ['employees', M.I('employees'), 'Employees'],
+    ['tasks', M.I('tasks'), 'Task Management'],
+    ['approvals', M.I('approvals'), 'Update Approvals'],
+    ['schedule', M.I('schedule'), 'Project Schedule'],
+    ['siteVisits', M.I('siteVisits'), 'Site Visits'],
+    ['documents', M.I('documents'), 'Documents & Drawings'],
+    ['queries', M.I('queries'), 'Queries & Objections'],
+    ['attendance', M.I('attendance'), 'Attendance'],
+    ['payments', M.I('payments'), 'Accounts & Payments'],
+    ['reports', M.I('reports'), 'Reports & Analytics'],
+    ['settings', M.I('settings'), 'Settings'],
   ];
 
   const ADMIN_MOBILE_FOOTER = [
-    ['dashboard', '🏠', 'Home'],
-    ['projects', '📚', 'Projects'],
-    ['approvals', '🛡️', 'Approvals'],
-    ['tasks', '☑️', 'Tasks'],
-    ['more', '•••', 'More'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'Projects'],
+    ['approvals', M.I('approvals'), 'Approvals'],
+    ['tasks', M.I('tasks'), 'Tasks'],
+    ['more', M.I('more'), 'More'],
   ];
 
   const PROJECT_SUBTABS = [
@@ -169,34 +170,34 @@
       return `
         <div class="page-head">
           <h1 class="page-title">All Projects (${list.length})</h1>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="chip ${st.allProjectsView === 'card' ? 'active' : ''}" data-pv="card">Cards</button>
-            <button type="button" class="chip ${st.allProjectsView === 'list' ? 'active' : ''}" data-pv="list">List</button>
-            <button type="button" class="chip ${st.allProjectsView === 'pipeline' ? 'active' : ''}" data-pv="pipeline">Pipeline</button>
-            <button type="button" class="btn-primary btn-sm" data-go="createProject">+ Create Project</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="chip ${st.allProjectsView === 'card' ? 'active' : ''}" data-pv="card">${M.I('cards', 14)} Cards</button>
+            <button type="button" class="chip ${st.allProjectsView === 'list' ? 'active' : ''}" data-pv="list">${M.I('list', 14)} List</button>
+            <button type="button" class="chip ${st.allProjectsView === 'pipeline' ? 'active' : ''}" data-pv="pipeline">${M.I('pipeline', 14)} Pipeline</button>
+            <button type="button" class="btn-primary btn-sm" data-go="createProject">${M.I('plus', 14)} Create Project</button>
           </div>
         </div>
-        <div class="search-bar"><span>🔍</span><input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
+        <div class="search-bar">${M.I('search', 16)}<input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
         <div class="chips-scroll">${cats.map((c) => `<button type="button" class="chip ${st.allProjectsFilter === c ? 'active' : ''}" data-pf="${c}">${c}</button>`).join('')}</div>
         ${st.allProjectsView === 'pipeline' ? renderPipelineKanban(list) : st.allProjectsView === 'list' ? `
-          <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Project</th><th>Location</th><th>Stage</th><th>Progress</th><th>Status</th><th>Action</th></tr></thead><tbody>
-            ${list.slice(0, 25).map((p) => `<tr><td>${p.id}</td><td><strong>${p.title}</strong></td><td>${p.location}</td><td>${p.pipelineStage}</td><td>${p.progress}%</td><td><span class="status-pill st-green">${p.status}</span></td><td><button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open</button></td></tr>`).join('')}
+          <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>Photo</th><th>ID</th><th>Project</th><th>Location</th><th>Stage</th><th>Progress</th><th>Status</th><th>Action</th></tr></thead><tbody>
+            ${list.slice(0, 25).map((p) => `<tr><td>${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb-sm')}</td><td>${p.id}</td><td><strong>${p.title}</strong></td><td>${p.location}</td><td>${p.pipelineStage}</td><td>${p.progress}%</td><td><span class="status-pill st-green">${p.status}</span></td><td><button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open</button></td></tr>`).join('')}
           </tbody></table></div>` : `
           <div class="grid-3">${list.slice(0, 18).map((p) => `
             <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;gap:10px;align-items:center;">
-                <img src="${p.coverImg}" alt="${p.title}" style="width:68px;height:52px;border-radius:10px;object-fit:cover;border:1px solid var(--border);" />
+              <div style="display:flex;gap:12px;align-items:center;">
+                ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, category: p.type, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
-                  <strong style="font-size:14px;">${p.title}</strong>
-                  <div style="font-size:11.5px;color:var(--text-500);">📍 ${p.location}</div>
+                  <strong style="font-size:14.5px;">${p.title}</strong>
+                  <div style="font-size:11.5px;color:var(--text-500);display:flex;align-items:center;gap:4px;margin-top:2px;">${M.I('siteVisits', 12)} <span>${p.location}</span></div>
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Progress: <strong>${p.progress}%</strong></span><span class="status-pill st-green">${p.status}</span></div>
               <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
-              <div style="display:flex;gap:6px;margin-top:4px;">
-                <button type="button" class="btn-primary btn-sm" style="flex:1;" data-open-project="${p.id}">Open Workspace ›</button>
-                <button type="button" class="chip" data-dl-proj="${p.id}">⬇ Report</button>
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <button type="button" class="btn-primary btn-sm" style="flex:1;" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
+                <button type="button" class="chip" data-dl-proj="${p.id}">${M.I('download', 14)} Report</button>
               </div>
             </div>`).join('')}</div>`}`;
     }
@@ -258,14 +259,17 @@
     if (st.page === 'customers') {
       const custs = d.users.filter((u) => u.role === 'customer');
       return `
-        <div class="page-head"><h1 class="page-title">Customers (${custs.length})</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addCustomer">+ Add Customer</button></div>
+        <div class="page-head"><h1 class="page-title">Customers (${custs.length})</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addCustomer">${M.I('plus', 14)} Add Customer</button></div>
         <div class="grid-3">${custs.slice(0, 18).map((c) => `
           <div class="card">
-            <div class="card-title-row"><strong>${c.name}</strong><span class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}">${c.status}</span></div>
-            <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">${c.company}<br>📧 ${c.email} • 📱 ${c.phone}<br>📍 ${c.address || ''}</div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+              ${M.renderAutoPhoto({ id: c.id, title: `${c.name} ${c.company}`, location: c.address, section: 'Customers' }, c.photo, 'auto-thumb-sm')}
+              <div style="flex:1;min-width:0;"><div class="card-title-row" style="margin-bottom:2px;"><strong>${c.name}</strong><span class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}">${c.status}</span></div><div style="font-size:11.5px;color:var(--text-500);">${c.company}</div></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">${c.email} • ${c.phone}<br>${c.address || ''}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="chip" data-toggle-u="${c.id}">${c.status === 'Active' ? 'Deactivate' : 'Activate'}</button>
-              <button type="button" class="chip" data-edit-u="${c.id}">✏️ Edit</button>
+              <button type="button" class="chip" data-edit-u="${c.id}">Edit</button>
             </div>
           </div>`).join('')}</div>`;
     }
@@ -273,14 +277,17 @@
     if (st.page === 'employees') {
       const emps = d.users.filter((u) => u.role === 'employee');
       return `
-        <div class="page-head"><h1 class="page-title">Employees (${emps.length})</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addEmployee">+ Add Employee</button></div>
+        <div class="page-head"><h1 class="page-title">Employees (${emps.length})</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addEmployee">${M.I('plus', 14)} Add Employee</button></div>
         <div class="grid-3">${emps.map((e) => `
           <div class="card">
-            <div class="card-title-row"><strong>${e.name}</strong><span class="status-pill st-green">${e.empRole || e.designation}</span></div>
-            <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">ID: ${e.empCode || e.id} • ${e.responsibility}<br>📧 ${e.email} • 📱 ${e.phone}<br>⭐ Performance: ${e.rating || 4.7}/5</div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+              ${M.renderAutoPhoto({ id: e.id, title: `${e.name} ${e.empRole || e.designation}`, section: 'Employees' }, e.photo, 'auto-thumb-sm')}
+              <div style="flex:1;min-width:0;"><div class="card-title-row" style="margin-bottom:2px;"><strong>${e.name}</strong><span class="status-pill st-green">${e.empRole || e.designation}</span></div><div style="font-size:11.5px;color:var(--text-500);">${e.empCode || e.id} • ${e.responsibility}</div></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">${e.email} • ${e.phone}<br>Performance: ${e.rating || 4.7}/5</div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="chip" data-toggle-u="${e.id}">${e.status === 'Active' ? 'Deactivate' : 'Activate'}</button>
-              <button type="button" class="chip" data-edit-u="${e.id}">✏️ Edit</button>
+              <button type="button" class="chip" data-edit-u="${e.id}">Edit</button>
             </div>
           </div>`).join('')}</div>`;
     }
@@ -353,19 +360,19 @@
 
     if (st.page === 'siteVisits') {
       return `
-        <div class="page-head"><h1 class="page-title">Site Visit Management</h1><button type="button" id="addVisitBtn" class="btn-primary btn-sm">+ Schedule Site Visit</button></div>
+        <div class="page-head"><h1 class="page-title">Site Visit Management</h1><button type="button" id="addVisitBtn" class="btn-primary btn-sm">${M.I('plus', 14)} Schedule Site Visit</button></div>
         <div class="grid-2">${d.siteVisits.map((v) => {
           const pr = d.projects.find((p) => p.id === v.projectId);
           const emp = d.users.find((u) => u.id === v.employeeId);
-          return `<div class="card"><div class="card-title-row"><strong>${pr?.title || ''}</strong><span class="status-pill ${v.status === 'Approved' ? 'st-green' : 'st-amber'}">${v.status}</span></div><div style="font-size:12.5px;color:var(--text-500);margin-bottom:8px;">👷 ${emp?.name || ''} • 📅 ${v.date} • 📍 ${v.location}<br>Purpose: ${v.purpose}</div><div style="font-size:13px;margin-bottom:8px;">Observations: ${v.observations}</div>${v.status !== 'Approved' ? `<button type="button" class="btn-primary btn-sm" data-app-visit="${v.id}">Approve Visit Report</button>` : ''}</div>`;
+          return `<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;">${M.renderAutoPhoto({ id: v.id, title: v.purpose, location: v.location, section: 'Site Visits' }, v.photo, 'auto-thumb')}<div style="flex:1;"><div class="card-title-row" style="margin-bottom:2px;"><strong>${pr?.title || ''}</strong><span class="status-pill ${v.status === 'Approved' ? 'st-green' : 'st-amber'}">${v.status}</span></div><div style="font-size:12px;color:var(--text-500);">${emp?.name || ''} • ${v.date} • ${v.location}</div></div></div><div style="font-size:12.5px;margin-bottom:8px;"><strong>Purpose:</strong> ${v.purpose} — ${v.observations}</div>${v.status !== 'Approved' ? `<button type="button" class="btn-primary btn-sm" data-app-visit="${v.id}">Approve Visit Report</button>` : ''}</div>`;
         }).join('')}</div>`;
     }
 
     if (st.page === 'documents') {
       return `
-        <div class="page-head"><h1 class="page-title">Documents & Drawings</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addDoc">+ Upload Document</button></div>
-        <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Category</th><th>Version</th><th>Uploaded By</th><th>Status</th><th>Customer Visible</th><th>Download</th></tr></thead><tbody>
-          ${d.documents.map((doc) => `<tr><td><strong>${doc.name}</strong> (${doc.size})</td><td>${doc.category}</td><td>${doc.version}</td><td>${doc.uploadedBy}</td><td><span class="status-pill ${doc.status === 'Approved' ? 'st-green' : 'st-amber'}">${doc.status}</span></td><td><button type="button" class="chip ${doc.customerVisible ? 'active' : ''}" data-vis-doc="${doc.id}">${doc.customerVisible ? 'Visible' : 'Hidden'}</button></td><td><button type="button" class="chip" data-dl-doc="${doc.name}">⬇</button></td></tr>`).join('')}
+        <div class="page-head"><h1 class="page-title">Documents & Drawings</h1><button type="button" class="btn-primary btn-sm" data-open-modal="addDoc">${M.I('plus', 14)} Upload Document</button></div>
+        <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>Preview</th><th>Document</th><th>Category</th><th>Version</th><th>Uploaded By</th><th>Status</th><th>Customer Visible</th><th>Download</th></tr></thead><tbody>
+          ${d.documents.map((doc) => `<tr><td>${M.renderAutoPhoto({ id: doc.id, title: doc.name, category: doc.category, section: 'Documents & Drawings' }, doc.photo, 'auto-thumb-sm')}</td><td><strong>${doc.name}</strong> (${doc.size})</td><td>${doc.category}</td><td>${doc.version}</td><td>${doc.uploadedBy}</td><td><span class="status-pill ${doc.status === 'Approved' ? 'st-green' : 'st-amber'}">${doc.status}</span></td><td><button type="button" class="chip ${doc.customerVisible ? 'active' : ''}" data-vis-doc="${doc.id}">${doc.customerVisible ? 'Visible' : 'Hidden'}</button></td><td><button type="button" class="chip" data-dl-doc="${doc.name}">${M.I('download', 14)} Download</button></td></tr>`).join('')}
         </tbody></table></div>`;
     }
 
@@ -505,7 +512,7 @@
         blocks: document.getElementById('cpBlocks').value, floorPlanType: document.getElementById('cpFloorType').value,
         stiltFloor: document.getElementById('cpStilt').value, typicalFloors: '', basement: 'No', constructionNotes: '',
         customerIds: [document.getElementById('cpCust').value], managerId: document.getElementById('cpMgr').value,
-        employeeIds: [document.getElementById('cpMgr').value], coverImg: S.BUILDING_IMG_SVG(title),
+        employeeIds: [document.getElementById('cpMgr').value], coverImg: M.generateRelatedSectionPhoto({ id: document.getElementById('cpId').value, title, location: document.getElementById('cpLoc').value || 'Andhra Pradesh', category: document.getElementById('cpType').value, section: 'All Projects' }),
         milestones: [], snagList: [], mom: [], changeRequests: [],
       });
       S.log(`Created project: ${title}`); S.persist(); S.toast('Project created!'); st.page = 'projects'; render();

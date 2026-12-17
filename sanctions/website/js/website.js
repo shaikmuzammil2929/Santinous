@@ -233,7 +233,8 @@
           id: `${isEmp ? 'emp' : 'cust'}-${Date.now()}`, name, email: document.getElementById('mEmail').value.trim() || `${name.toLowerCase().replace(/\s+/g, '')}@mail.com`,
           phone: document.getElementById('mPhone').value.trim() || '9800000000', password: document.getElementById('mPwd').value || 'password123',
           role: isEmp ? 'employee' : 'customer', status: 'Active', company: isEmp ? '' : (document.getElementById('mOrg')?.value || 'Client'),
-          designation: rInfo?.role || '', empRole: rInfo?.role || '', responsibility: rInfo?.resp || ''
+          designation: rInfo?.role || '', empRole: rInfo?.role || '', responsibility: rInfo?.resp || '',
+          photo: window.SanctionsMedia.generateRelatedSectionPhoto({ id: String(Date.now()), title: name, section: isEmp ? 'Employees' : 'Customers' })
         });
         S.log(`Created ${isEmp ? 'employee' : 'customer'} ${name}`);
       } else if (m === 'addTask') {
@@ -252,7 +253,9 @@
         d.paymentTotals.received += amt; d.paymentTotals.pending = Math.max(0, d.paymentTotals.pending - amt);
         S.log(`Payment recorded: ${S.inr(amt)}`);
       } else if (m === 'addDoc') {
-        d.documents.unshift({ id: `doc-${Date.now()}`, projectId: document.getElementById('mProj').value, name: document.getElementById('mTitle').value || 'Drawing.pdf', category: document.getElementById('mCat').value, size: '2.0 MB', version: 'v1.0', uploadedBy: user.name, status: 'Approved', customerVisible: true });
+        const docTitle = document.getElementById('mTitle').value || 'Drawing.pdf';
+        const docCat = document.getElementById('mCat').value;
+        d.documents.unshift({ id: `doc-${Date.now()}`, projectId: document.getElementById('mProj').value, name: docTitle, category: docCat, size: '2.0 MB', version: 'v1.0', uploadedBy: user.name, status: 'Approved', customerVisible: true, photo: window.SanctionsMedia.generateRelatedSectionPhoto({ id: String(Date.now()), title: docTitle, category: docCat, section: 'Documents & Drawings' }) });
       } else if (m === 'addQuery') {
         d.queries.unshift({ id: `q-${Date.now()}`, projectId: document.getElementById('mProj').value, raisedBy: user.name, assignedTo: 'emp-1', title: document.getElementById('mTitle').value || 'Query', desc: document.getElementById('mDesc').value, deadline: '05 Feb 2025', response: '', status: 'Open' });
       } else if (typeof m === 'object' && m.type === 'editUser') {

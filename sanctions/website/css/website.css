@@ -268,8 +268,21 @@ button { cursor: pointer; }
 .chip {
   border: 1px solid var(--border); background: #fff; color: var(--text-700);
   border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
 }
 .chip.active { background: var(--green-600); border-color: var(--green-600); color: #fff; }
+.sidebar-link > span { display: inline-flex; align-items: center; gap: 9px; }
+
+.auto-photo-wrap {
+  position: relative; flex-shrink: 0; overflow: hidden;
+  border-radius: 10px; border: 1px solid var(--border); background: #f1f5f9;
+}
+.auto-thumb { width: 68px; height: 54px; object-fit: cover; display: block; }
+.auto-thumb-sm { width: 46px; height: 38px; object-fit: cover; display: block; }
+.auto-photo-badge {
+  position: absolute; bottom: 3px; left: 3px; background: rgba(15, 23, 42, 0.72);
+  color: #fff; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+}
 
 .data-table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
