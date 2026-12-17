@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sanctions App</title>
+  <title>Project Admin — Mobile Preview</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,16 +13,15 @@
   <main class="app-stage">
     <div id="phoneBezel" class="phone-bezel">
       <div class="phone-screen">
-        <div id="phoneStatusBar" class="phone-statusbar splash">
+        <div id="phoneStatusBar" class="phone-statusbar dark">
           <div class="dynamic-island"></div>
         </div>
-        <div id="appRoot" class="app-root"></div>
-        <div id="toastRoot" class="toast-pill hidden"></div>
-        <div id="phoneHomeIndicator" class="phone-home-indicator on-dark"></div>
+        <div class="app-root">
+          <iframe src="../website/index.html" title="Mobile Portal" style="width:100%;height:100%;border:0;flex:1;"></iframe>
+        </div>
+        <div id="phoneHomeIndicator" class="phone-home-indicator"></div>
       </div>
     </div>
   </main>
-
-  <script src="./preview.js"></script>
 </body>
 </html>

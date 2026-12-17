@@ -4,6 +4,7 @@
     { "source": "/admin", "destination": "/sanctions/website/index.html" },
     { "source": "/employee", "destination": "/sanctions/website/index.html" },
     { "source": "/customer", "destination": "/sanctions/website/index.html" },
+    { "source": "/website/(.*)", "destination": "/sanctions/website/$1" },
     { "source": "/css/(.*)", "destination": "/sanctions/website/css/$1" },
     { "source": "/js/(.*)", "destination": "/sanctions/website/js/$1" },
     { "source": "/app", "destination": "/sanctions/app/preview.html" },
