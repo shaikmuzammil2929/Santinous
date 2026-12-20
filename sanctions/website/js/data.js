@@ -1,5 +1,5 @@
 (function () {
-  const STORAGE_KEY = 'sanctions_arch_portal_v2';
+  const STORAGE_KEY = 'sanctions_arch_portal_v3';
   const M = window.SanctionsMedia;
 
   const LOGO_SVG = (size = 28) => `
@@ -226,6 +226,29 @@
       'Manage Permissions': { admin: true, employee: false, customer: false },
     };
 
+    const meetings = [
+      { id: 'mtg-1', title: 'Project Review – Residential Building', desc: 'Discuss project progress, approvals and next steps.', employees: ['Ramesh Kumar', 'Girish', 'Praveen'], date: '28 Feb 2025', time: '04:00 PM', mode: 'Online (Zoom/Meet)', status: 'Upcoming' },
+      { id: 'mtg-2', title: 'Design Approval Meeting', desc: 'Review commercial elevation and setback comments.', employees: ['Lakshman', 'Harish'], date: '03 Mar 2025', time: '11:00 AM', mode: 'Online (Zoom/Meet)', status: 'Upcoming' },
+      { id: 'mtg-3', title: 'Site Progress Discussion', desc: 'Weekly site progress sync.', employees: ['Ramesh Kumar', 'Girish'], date: '20 Feb 2025', time: '03:00 PM', mode: 'Office (In-Person)', status: 'Completed' },
+      { id: 'mtg-4', title: 'Client Kickoff Call', desc: 'Initial scope alignment.', employees: ['Arjun', 'Priya Sharma'], date: '18 Feb 2025', time: '10:30 AM', mode: 'Phone Meeting', status: 'Completed' },
+      { id: 'mtg-5', title: 'Material Planning Meeting', desc: 'Rescheduled due to site visit.', employees: ['Praveen', 'Lakshman'], date: '15 Feb 2025', time: '02:00 PM', mode: 'Office (In-Person)', status: 'Cancelled' },
+    ];
+
+    const loginHistory = [
+      { id: 'lh-1', initials: 'PS', color: '#ede9fe', text: '#6d28d9', name: 'Priya Sharma', time: '19 Dec 2026, 09:15 AM', type: 'Web', ip: '192.168.1.12' },
+      { id: 'lh-2', initials: 'KR', color: '#dcfce7', text: '#15803d', name: 'Karthik Rao', time: '19 Dec 2026, 09:05 AM', type: 'Mobile', ip: '192.168.1.18' },
+      { id: 'lh-3', initials: 'AR', color: '#dbeafe', text: '#1d4ed8', name: 'Arjun', time: '18 Dec 2026, 06:32 PM', type: 'Mobile', ip: '192.168.1.24' },
+      { id: 'lh-4', initials: 'RK', color: '#fce7f3', text: '#be185d', name: 'Ravi Kumar', time: '18 Dec 2026, 05:48 PM', type: 'Web', ip: '192.168.1.21' },
+    ];
+
+    const paymentSchedule = [
+      { id: 'ps-1', stage: 'Advance Payment', amount: 520000, status: 'Paid', date: '02 Jan 2025', txnId: 'PAY-001245' },
+      { id: 'ps-2', stage: 'Site Visit & Documentation', amount: 300000, status: 'Paid', date: '05 Jan 2025', txnId: 'PAY-001389' },
+      { id: 'ps-3', stage: 'Drawings Submission', amount: 460000, status: 'Paid', date: '10 Jan 2025', txnId: 'PAY-001467' },
+      { id: 'ps-4', stage: 'Approval & Revisions', amount: 500000, status: 'Pending', date: '-', txnId: '-' },
+      { id: 'ps-5', stage: 'Final Approval & Handover', amount: 670000, status: 'Upcoming', date: '-', txnId: '-' },
+    ];
+
     return {
       users: [
         { id: 'admin-1', name: 'Administrator', email: 'admin@archportal.in', phone: '9900000001', password: 'password123', role: 'admin', status: 'Active' },
@@ -233,6 +256,7 @@
         ...employees,
       ],
       projects, tasks, updateApprovals, documents, payments, siteVisits, queries, attendance, notifications, activities, permissions,
+      meetings, loginHistory, paymentSchedule,
       pipelineStages: [...PIPELINE_STAGES],
       paymentTotals: { totalValue: 2450000, received: 1680000, pending: 770000, advance: 520000 },
     };
@@ -262,6 +286,10 @@
       selectedUpdateId: 'upd-1',
       reportType: 'Project Progress Report',
       reportRange: 'Monthly',
+      payRange: 'Today',
+      payDlOpen: false,
+      meetingTab: 'schedule',
+      meetingFilter: 'All',
       drawerOpen: false,
       notifOpen: false,
       modal: null,
