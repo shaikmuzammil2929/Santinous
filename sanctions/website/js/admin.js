@@ -219,10 +219,24 @@
     }
 
     if (st.page === 'customers') {
-      // No "+ Add Customer" button per image copy 10
-      const custs = d.users.filter((u) => u.role === 'customer');
+      let custs = d.users.filter((u) => u.role === 'customer');
+      if (st.customerSearch) {
+        const q = st.customerSearch.toLowerCase();
+        custs = custs.filter((c) => `${c.name} ${c.company} ${c.email} ${c.phone} ${c.address || ''}`.toLowerCase().includes(q));
+      }
+      if (st.customerFilter === 'Ongoing') {
+        custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status !== 'Completed'));
+      } else if (st.customerFilter === 'Completed') {
+        custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status === 'Completed'));
+      } else if (st.customerFilter === 'Latest') {
+        custs = [...custs].reverse();
+      }
       return `
         <div class="page-head"><h1 class="page-title">Customers (${custs.length})</h1></div>
+        <div class="search-bar">${M.I('search', 16)}<input id="custSearchInp" value="${st.customerSearch}" placeholder="Search customers by name, company, email or phone..." /></div>
+        <div class="chips-scroll">
+          ${['All', 'Latest', 'Ongoing', 'Completed'].map((f) => `<button type="button" class="chip ${st.customerFilter === f ? 'active' : ''}" data-cflt="${f}">${f}</button>`).join('')}
+        </div>
         <div class="grid-3">${custs.slice(0, 18).map((c) => `
           <div class="card">
             <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
@@ -318,34 +332,51 @@
 
     if (st.page === 'approvals') {
       const sel = d.updateApprovals.find((u) => u.id === st.selectedUpdateId) || pendingApps[0] || d.updateApprovals[0];
+      const reviewList = d.updateApprovals.filter((x) => x.status === st.approvalFilter);
       return `
         <div class="page-head"><h1 class="page-title">Project Update & Approval Management</h1></div>
         <div class="info-banner">Customers will not see pending or rejected updates until approved by Admin.</div>
-        <div class="grid-2">
-          <div class="card">
-            <div class="chips-scroll">${['Pending', 'Approved', 'Rejected'].map((f) => `<button type="button" class="chip ${st.approvalFilter === f ? 'active' : ''}" data-af="${f}">${f} (${d.updateApprovals.filter((x) => x.status === f).length})</button>`).join('')}</div>
-            <div class="list-stack">
-              ${d.updateApprovals.filter((x) => x.status === st.approvalFilter).map((u) => `
-                <div class="list-row" style="cursor:pointer;${sel?.id === u.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}" data-pick-upd="${u.id}">
+        <div class="card">
+          <div class="chips-scroll">${['Pending', 'Approved', 'Rejected'].map((f) => `<button type="button" class="chip ${st.approvalFilter === f ? 'active' : ''}" data-af="${f}">${f} (${d.updateApprovals.filter((x) => x.status === f).length})</button>`).join('')}</div>
+          <div class="list-stack">
+            ${reviewList.map((u) => {
+              const pr = d.projects.find((p) => p.id === u.projectId);
+              return `
+                <div class="list-row" style="${sel?.id === u.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}">
                   <div class="row-icon">${M.I('approvals', 16)}</div>
-                  <div style="flex:1;"><strong>${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${u.submittedBy} • ${u.date} • ${u.progress}%</div></div>
+                  <div style="flex:1;min-width:0;">
+                    <strong>${u.title}</strong>
+                    <div style="font-size:11.5px;color:var(--text-500);">${pr?.title || ''} • ${u.submittedBy} • ${u.date} • ${u.progress}%</div>
+                  </div>
                   <span class="status-pill ${u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : 'st-amber'}">${u.status}</span>
-                </div>`).join('')}
-            </div>
+                  <button type="button" class="btn-primary btn-sm" data-open-review="${u.id}">Review ›</button>
+                </div>`;
+            }).join('') || '<div style="font-size:13px;color:var(--text-500);padding:8px;">No submissions in this category.</div>'}
           </div>
-          <div class="card">
-            ${sel ? `
-              <h3 class="card-title" style="margin-bottom:8px;">Review: ${sel.title}</h3>
-              <div style="font-size:12.5px;color:var(--text-500);margin-bottom:10px;">Stage: <strong>${sel.stage}</strong> • Previous: ${sel.prevStatus} → Proposed: <strong>${sel.proposedStatus}</strong></div>
+        </div>
+        ${st.approvalReviewOpen && sel ? `
+          <div class="modal-overlay" id="revModalOv">
+            <div class="modal-box" onclick="event.stopPropagation()">
+              <div class="card-title-row">
+                <h3 class="card-title" style="margin:0;">Review Submission</h3>
+                <button type="button" id="revModalClose" class="icon-btn">✕</button>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:4px;">${sel.title}</div>
+              <div style="font-size:12px;color:var(--text-500);margin-bottom:10px;">
+                Submitted by: <strong>${sel.submittedBy}</strong> • ${sel.date}<br>
+                Stage: <strong>${sel.stage}</strong> • ${sel.prevStatus} → <strong>${sel.proposedStatus}</strong>
+              </div>
+              ${sel.photo ? `<img src="${sel.photo}" alt="Site proof" style="width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px;border:1px solid var(--border);" />` : ''}
+              <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Employee Remarks</div>
               <textarea id="updEditRemarks" class="textarea-box" style="margin-bottom:10px;">${sel.remarks}</textarea>
-              ${sel.photo ? `<img src="${sel.photo}" alt="Site proof" style="width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />` : ''}
-              <input id="updAdminNote" class="input-group" style="padding:0 12px;width:100%;" placeholder="Admin remarks / correction reason..." value="${sel.adminRemarks || ''}" />
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Admin Remarks / Decision Note</div>
+              <div class="input-group"><input id="updAdminNote" placeholder="Enter approval or rejection remarks..." value="${sel.adminRemarks || ''}" /></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                 <button type="button" id="updApproveBtn" class="btn-primary" style="flex:1;">✓ Approve & Publish</button>
-                <button type="button" id="updRejectBtn" class="btn-outline btn-danger" style="flex:1;">✕ Reject / Corrections</button>
-              </div>` : 'No updates in this category.'}
-          </div>
-        </div>`;
+                <button type="button" id="updRejectBtn" class="btn-outline btn-danger" style="flex:1;">✕ Reject</button>
+              </div>
+            </div>
+          </div>` : ''}`;
     }
 
     if (st.page === 'documents') {
@@ -515,14 +546,20 @@
     document.querySelectorAll('[data-mtg-cancel]').forEach((el) => { el.onclick = () => { const m = d.meetings.find((x) => x.id === el.dataset.mtgCancel); if (m) { m.status = 'Cancelled'; S.persist(); render(); } }; });
     document.querySelectorAll('[data-mtg-join]').forEach((el) => { el.onclick = () => S.toast('Opening meeting room...'); });
 
-    document.querySelectorAll('[data-review-upd]').forEach((el) => { el.onclick = () => { st.selectedUpdateId = el.dataset.reviewUpd; st.page = 'approvals'; render(); }; });
-    document.querySelectorAll('[data-af]').forEach((el) => { el.onclick = () => { st.approvalFilter = el.dataset.af; render(); }; });
+    if (document.getElementById('custSearchInp')) document.getElementById('custSearchInp').oninput = (e) => { st.customerSearch = e.target.value; render(); };
+    document.querySelectorAll('[data-cflt]').forEach((el) => { el.onclick = () => { st.customerFilter = el.dataset.cflt; render(); }; });
+    document.querySelectorAll('[data-open-review]').forEach((el) => { el.onclick = () => { st.selectedUpdateId = el.dataset.openReview; st.approvalReviewOpen = true; render(); }; });
+    if (document.getElementById('revModalOv')) document.getElementById('revModalOv').onclick = () => { st.approvalReviewOpen = false; render(); };
+    if (document.getElementById('revModalClose')) document.getElementById('revModalClose').onclick = () => { st.approvalReviewOpen = false; render(); };
+    document.querySelectorAll('[data-review-upd]').forEach((el) => { el.onclick = () => { st.selectedUpdateId = el.dataset.reviewUpd; st.page = 'approvals'; st.approvalReviewOpen = true; render(); }; });
+    document.querySelectorAll('[data-af]').forEach((el) => { el.onclick = () => { st.approvalFilter = el.dataset.af; st.approvalReviewOpen = false; render(); }; });
     document.querySelectorAll('[data-pick-upd]').forEach((el) => { el.onclick = () => { st.selectedUpdateId = el.dataset.pickUpd; render(); }; });
     if (document.getElementById('updApproveBtn')) document.getElementById('updApproveBtn').onclick = () => {
       const u = d.updateApprovals.find((x) => x.id === st.selectedUpdateId); if (!u) return;
       u.remarks = document.getElementById('updEditRemarks').value;
       u.adminRemarks = document.getElementById('updAdminNote').value || 'Approved and published.';
       u.status = 'Approved';
+      st.approvalReviewOpen = false;
       const pr = d.projects.find((p) => p.id === u.projectId); if (pr) pr.progress = u.progress;
       S.log(`Approved update: ${u.title}`); S.persist(); S.toast('Update Approved & Published to Customer!'); render();
     };
@@ -530,6 +567,7 @@
       const u = d.updateApprovals.find((x) => x.id === st.selectedUpdateId); if (!u) return;
       u.adminRemarks = document.getElementById('updAdminNote').value || 'Corrections requested by Admin.';
       u.status = 'Rejected';
+      st.approvalReviewOpen = false;
       S.log(`Rejected update: ${u.title}`); S.persist(); S.toast('Update rejected with remarks'); render();
     };
     document.querySelectorAll('[data-toggle-u]').forEach((el) => { el.onclick = () => { const u = d.users.find((x) => x.id === el.dataset.toggleU); if (u) { u.status = u.status === 'Active' ? 'Inactive' : 'Active'; S.persist(); render(); } }; });

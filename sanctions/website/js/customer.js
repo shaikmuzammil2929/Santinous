@@ -62,10 +62,10 @@
         </div>
 
         <div class="kpi-grid-4">
-          <div class="kpi-card" style="background:#eefaf2;"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-label">Project Value</div><div class="kpi-val" style="font-size:17px;color:#15803d;">${S.inr(pt.totalValue)}</div></div></div>
-          <div class="kpi-card" style="background:#eff6ff;"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments')}</div><div><div class="kpi-label">Advance Received</div><div class="kpi-val" style="font-size:17px;color:#1d4ed8;">${S.inr(pt.advance)}</div></div></div>
-          <div class="kpi-card" style="background:#fffbeb;"><div class="kpi-icon" style="background:#fef3c7;color:#92400e;">${M.I('payments')}</div><div><div class="kpi-label">Committed Payment</div><div class="kpi-val" style="font-size:17px;color:#92400e;">${S.inr(pt.totalValue)}</div></div></div>
-          <div class="kpi-card" style="background:#fef2f2;"><div class="kpi-icon danger">${M.I('attendance')}</div><div><div class="kpi-label">Pending Payment</div><div class="kpi-val" style="font-size:17px;color:#b91c1c;">${S.inr(pt.pending)}</div></div></div>
+          <div class="kpi-card-col" style="background:#eefaf2;"><div class="kpi-card-col-top"><div class="kpi-icon">${M.I('projects', 15)}</div><div class="kpi-label" style="margin:0;">Project Value</div></div><div class="kpi-val-num" style="color:#15803d;">${S.inr(pt.totalValue)}</div></div>
+          <div class="kpi-card-col" style="background:#eff6ff;"><div class="kpi-card-col-top"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 15)}</div><div class="kpi-label" style="margin:0;">Advance Received</div></div><div class="kpi-val-num" style="color:#1d4ed8;">${S.inr(pt.advance)}</div></div>
+          <div class="kpi-card-col" style="background:#fffbeb;"><div class="kpi-card-col-top"><div class="kpi-icon" style="background:#fef3c7;color:#92400e;">${M.I('payments', 15)}</div><div class="kpi-label" style="margin:0;">Committed Payment</div></div><div class="kpi-val-num" style="color:#92400e;">${S.inr(pt.totalValue)}</div></div>
+          <div class="kpi-card-col" style="background:#fef2f2;"><div class="kpi-card-col-top"><div class="kpi-icon danger">${M.I('attendance', 15)}</div><div class="kpi-label" style="margin:0;">Pending Payment</div></div><div class="kpi-val-num" style="color:#b91c1c;">${S.inr(pt.pending)}</div></div>
         </div>
 
         ${activeProj ? `
