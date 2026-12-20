@@ -91,44 +91,22 @@
           <div class="payment-banner-cell"><div class="lbl">Advance Received</div><div class="val">${S.inr(pt.advance)}</div></div>
         </div>
 
-        <div style="font-size:15px;font-weight:800;margin-bottom:8px;">Quick Actions</div>
-        <div class="qa-3-grid">
+        <div style="font-size:15px;font-weight:800;margin-bottom:8px;">⚡ Quick Actions</div>
+        <div class="qa-2-grid">
           <button type="button" class="qa-card-btn qa-green" data-open-modal="addEmployee">${M.I('employees', 20)}<span>Add Employee</span></button>
           <button type="button" class="qa-card-btn qa-blue" data-go="createProject">${M.I('createProject', 20)}<span>Create Project</span></button>
-          <button type="button" class="qa-card-btn qa-amber" data-go="meetings">${M.I('schedule', 20)}<span>Schedule Meeting</span></button>
         </div>
 
-        <div class="grid-2">
-          <div class="card">
-            <div class="card-title-row"><h3 class="card-title">${M.I('reports', 16)} Project Progress</h3><button type="button" class="link-btn" data-go="projects">View All ›</button></div>
-            <div class="list-stack">
-              ${top3.map((p) => `
-                <div style="cursor:pointer;" data-open-project="${p.id}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700;">
-                    <span>${p.title}</span><span>${p.progress}%</span>
-                  </div>
-                  <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
-                </div>`).join('')}
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-title-row"><h3 class="card-title">${M.I('approvals', 16)} Pending Update Approvals (${pendingApps.length})</h3><button type="button" class="link-btn" data-go="approvals">View All ›</button></div>
-            <div class="info-banner">Progress will be published to customers only after approval.</div>
-            <div class="list-stack">
-              ${pendingApps.slice(0, 2).map((u) => {
-                const pr = d.projects.find((p) => p.id === u.projectId);
-                return `
-                  <div class="list-row">
-                    <div class="row-icon">${M.I('approvals', 16)}</div>
-                    <div style="flex:1;min-width:0;">
-                      <strong style="font-size:13.5px;">${u.title}</strong>
-                      <div style="font-size:11.5px;color:var(--text-500);">Project: ${pr?.title || ''}<br>Submitted by: ${u.submittedBy} | ${u.date}</div>
-                    </div>
-                    <span class="status-pill st-amber">Awaiting approval</span>
-                    <button type="button" class="btn-primary btn-sm" data-review-upd="${u.id}">Review ›</button>
-                  </div>`;
-              }).join('')}
-            </div>
+        <div class="card">
+          <div class="card-title-row"><h3 class="card-title">${M.I('reports', 16)} Project Progress</h3><button type="button" class="link-btn" data-go="projects">View All ›</button></div>
+          <div class="list-stack">
+            ${d.projects.slice(0, 2).map((p) => `
+              <div style="cursor:pointer;" data-open-project="${p.id}">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700;">
+                  <span>🏛️ ${p.title}</span><span>${p.progress}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
+              </div>`).join('')}
           </div>
         </div>`;
     }
