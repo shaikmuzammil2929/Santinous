@@ -313,6 +313,51 @@ img, video, svg, canvas, iframe { max-width: 100%; display: block; }
 }
 .h-step.done .h-dot { background: var(--green-600); color: #fff; }
 .h-step.active .h-dot { background: #fff; border: 2px solid #2563eb; color: #2563eb; }
+
+/* Connected Horizontal Progress Timeline */
+.tl-connected {
+  display: flex; align-items: flex-start; overflow-x: auto; padding: 8px 2px 10px; gap: 0;
+}
+.tl-node {
+  flex: 1; min-width: 82px; display: flex; flex-direction: column; align-items: center;
+  text-align: center; position: relative; font-size: 10.5px; font-weight: 600; color: var(--text-500);
+}
+.tl-node::before {
+  content: ''; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px;
+  background: #e2e8f0; z-index: 0;
+}
+.tl-node:first-child::before { display: none; }
+.tl-node.done::before, .tl-node.active::before { background: var(--green-600); }
+.tl-node-dot {
+  width: 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; background: #e2e8f0; color: #64748b; position: relative; z-index: 1;
+  margin-bottom: 5px;
+}
+.tl-node.done .tl-node-dot { background: var(--green-600); color: #fff; }
+.tl-node.active .tl-node-dot { background: #fff; border: 2.5px solid #2563eb; color: #2563eb; }
+
+/* Hanging / Floating Top-Right Action Button */
+.hanging-action {
+  position: sticky; top: 70px; z-index: 20; display: inline-flex; align-items: center; gap: 6px;
+  box-shadow: 0 6px 18px rgba(14, 128, 64, 0.25);
+}
+
+/* Chat Thread */
+.chat-thread {
+  display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto;
+  padding: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
+}
+.chat-bubble {
+  max-width: 82%; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4;
+}
+.chat-bubble.me { align-self: flex-end; background: var(--green-600); color: #fff; border-bottom-right-radius: 4px; }
+.chat-bubble.other { align-self: flex-start; background: #fff; border: 1px solid var(--border); color: var(--text-900); border-bottom-left-radius: 4px; }
+.chat-meta { font-size: 10px; opacity: 0.78; margin-top: 3px; }
+
+/* Invoice Print Box */
+.invoice-sheet {
+  border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: #fff;
+}
 .qa-btn {
   background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 10px;
   display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 12.5px;

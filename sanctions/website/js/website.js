@@ -1,5 +1,6 @@
 (function () {
   const S = window.SanctionsStore;
+  const M = window.SanctionsMedia;
   const st = S.state;
 
   const pathRole = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -39,69 +40,233 @@
     customer: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   };
 
-  function renderModal() {
+  function renderModal(user) {
     const m = st.modal;
     if (!m) return '';
     const d = st.data;
-    if (m === 'addCustomer' || m === 'addEmployee') {
-      const isEmp = m === 'addEmployee';
-      return `
-        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>${isEmp ? 'Add Employee' : 'Add Customer'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="mName" placeholder="Full Name" /></div>
-          <div class="input-group"><input id="mEmail" placeholder="Email Address" /></div>
-          <div class="input-group"><input id="mPhone" placeholder="Mobile Number" /></div>
-          ${isEmp ? `<div class="input-group"><select id="mRole">${S.EMPLOYEE_ROLES.map((r) => `<option value="${r.role}">${r.role} (${r.resp})</option>`).join('')}</select></div>` : `<div class="input-group"><input id="mOrg" placeholder="Company / Address" /></div>`}
-          <div class="input-group"><input id="mPwd" value="password123" placeholder="Login Password" /></div>
-          <button type="button" id="mSaveBtn" class="btn-primary">Save Account</button>
-        </div></div>`;
-    }
-    if (m === 'addTask') {
+    const isAdmin = user.role === 'admin';
+
+    if (m === 'createProject' && isAdmin) {
+      const custs = d.users.filter((u) => u.role === 'customer');
       const emps = d.users.filter((u) => u.role === 'employee');
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Assign Task</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="mTitle" placeholder="Task Title" /></div>
-          <div class="input-group"><select id="mProj">${d.projects.slice(0, 10).map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
-          <div class="input-group"><select id="mEmp">${emps.map((e) => `<option value="${e.id}">${e.name} (${e.empRole || e.designation})</option>`).join('')}</select></div>
-          <div class="input-group"><select id="mPrio"><option>High</option><option>Medium</option><option>Low</option></select></div>
-          <div class="input-group"><input id="mDue" placeholder="Deadline (e.g. Today, 5:00 PM)" value="Tomorrow, 5:00 PM" /></div>
-          <textarea id="mDesc" class="textarea-box" placeholder="Work instructions & required completion proof..." style="margin-bottom:10px;"></textarea>
-          <button type="button" id="mSaveBtn" class="btn-primary">Create & Assign Task</button>
+          <div class="card-title-row"><strong>Create Project</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="cpTitle" placeholder="Project Name *" /></div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="cpType"><option>Residential</option><option>Commercial</option><option>Apartment</option><option>Industrial</option></select></div>
+            <div class="input-group"><input id="cpLoc" placeholder="Location / Site *" /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="cpCust">${custs.map((c) => `<option value="${c.id}">Client: ${c.name}</option>`).join('')}</select></div>
+            <div class="input-group"><input id="cpVal" type="number" placeholder="Project Value (₹) *" value="500000" /></div>
+          </div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Assign Employees:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            ${emps.map((e, i) => `<label class="chip"><input type="checkbox" class="cp-emp-chk" value="${e.id}" ${i === 0 ? 'checked' : ''} /> ${e.name}</label>`).join('')}
+          </div>
+          <textarea id="cpDesc" class="textarea-box" placeholder="Project description & scope..." style="margin-bottom:10px;"></textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Create Project</button>
         </div></div>`;
     }
-    if (m === 'addPayment') {
+
+    if (m === 'addEmployee' && isAdmin) {
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Add Employee</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="form-grid-2">
+            <div class="input-group"><input id="mName" placeholder="Full Name *" /></div>
+            <div class="input-group"><input id="mEmpCode" value="EMP-${101 + d.users.filter((u) => u.role === 'employee').length}" placeholder="Employee ID *" /></div>
+          </div>
+          <div class="input-group"><input id="mEmail" placeholder="Email Address *" /></div>
+          <div class="input-group"><input id="mPhone" placeholder="Mobile Number *" /></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Work Mode *</div>
+          <div class="input-group"><select id="mWorkMode"><option value="Work From Office">Work From Office</option><option value="Work From Home">Work From Home</option></select></div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="mRole">${S.EMPLOYEE_ROLES.map((r) => `<option value="${r.role}">${r.role}</option>`).join('')}</select></div>
+            <div class="input-group"><select id="mStatus"><option>Active</option><option>Inactive</option></select></div>
+          </div>
+          <div class="input-group"><input id="mPwd" value="password123" placeholder="Password *" /></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Assign Projects:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${d.projects.map((p) => `<label class="chip"><input type="checkbox" class="ae-proj-chk" value="${p.id}" /> ${p.title}</label>`).join('')}
+          </div>
+          <button type="button" id="mSaveBtn" class="btn-primary">Create Employee Account</button>
+        </div></div>`;
+    }
+
+    if (m === 'addCustomer' && isAdmin) {
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Add Customer</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="mName" placeholder="Customer Name *" /></div>
+          <div class="input-group"><input id="mOrg" placeholder="Company / Organization" /></div>
+          <div class="input-group"><input id="mPhone" placeholder="Mobile Number *" /></div>
+          <div class="input-group"><input id="mEmail" placeholder="Email Address" /></div>
+          <div class="input-group"><input id="mPwd" value="password123" placeholder="Initial Password *" /></div>
+          <button type="button" id="mSaveBtn" class="btn-primary">Create Customer</button>
+        </div></div>`;
+    }
+
+    if (typeof m === 'object' && m.type === 'viewCustomer' && isAdmin) {
+      const c = d.users.find((x) => x.id === m.userId); if (!c) return '';
+      const projs = d.projects.filter((p) => p.customerIds.includes(c.id));
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>${c.name} (${c.customerCode || c.id})</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <p style="font-size:13px;"><strong>Company:</strong> ${c.company}<br><strong>Mobile:</strong> ${c.phone}<br><strong>Email:</strong> ${c.email}<br><strong>Address:</strong> ${c.address || '—'}</p>
+          <p style="font-size:13px;"><strong>Related Projects (${projs.length}):</strong> ${projs.map((p) => `${p.title} (${p.status})`).join(', ') || 'None'}</p>
+          <button type="button" class="btn-primary btn-sm" id="mClose2">Close</button>
+        </div></div>`;
+    }
+
+    if (typeof m === 'object' && m.type === 'custPassword' && isAdmin) {
+      const c = d.users.find((x) => x.id === m.userId); if (!c) return '';
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Customer Login Credentials — ${c.name}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div style="font-size:12.5px;color:var(--text-500);margin-bottom:10px;">Registered Mobile Number: <strong>${c.phone}</strong> (Passwords are stored securely as hashes)</div>
+          <div class="input-group"><input id="cpwInp" value="${m.tempPwd || ''}" placeholder="Enter or Generate Password" /><button type="button" id="genPwdBtn" class="chip">Generate Password</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" id="setPwdBtn" class="btn-primary btn-sm" style="flex:1;">Set / Reset Password</button>
+            <button type="button" id="copyCredBtn" class="chip">Copy Login Details</button>
+            <button type="button" id="shareCredBtn" class="chip">Share Login Details</button>
+          </div>
+        </div></div>`;
+    }
+
+    if (m === 'scheduleMeeting' && isAdmin) {
+      const custs = d.users.filter((u) => u.role === 'customer');
+      const emps = d.users.filter((u) => u.role === 'employee');
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Schedule Meeting</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="smTitle" placeholder="Meeting Title *" value="Project Review Meeting" /></div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="smProj">${d.projects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
+            <div class="input-group"><select id="smCust">${custs.map((c) => `<option value="${c.id}">Client: ${c.name}</option>`).join('')}</select></div>
+          </div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Assigned Employees:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${emps.map((e, i) => `<label class="chip"><input type="checkbox" class="sm-emp-chk" value="${e.id}" ${i === 0 ? 'checked' : ''} /> ${e.name}</label>`).join('')}
+          </div>
+          <div class="form-grid-2">
+            <div class="input-group"><input id="smDate" type="date" value="2025-03-05" /></div>
+            <div class="input-group"><select id="smMode"><option>Online (Zoom/Meet)</option><option>Office (In-Person)</option><option>Phone Meeting</option></select></div>
+            <div class="input-group"><input id="smStart" value="11:00 AM" placeholder="Start Time" /></div>
+            <div class="input-group"><input id="smEnd" value="12:00 PM" placeholder="End Time" /></div>
+          </div>
+          <div class="input-group"><input id="smLoc" placeholder="Location or Online Meeting Link" value="https://meet.google.com/sanctions-sync" /></div>
+          <textarea id="smDesc" class="textarea-box" placeholder="Meeting description..." style="margin-bottom:10px;"></textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Schedule Meeting</button>
+        </div></div>`;
+    }
+
+    if (typeof m === 'object' && m.type === 'reviewUpdate' && isAdmin) {
+      const u = d.updateApprovals.find((x) => x.id === m.updateId); if (!u) return '';
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Review Submission</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <p style="font-size:13px;"><strong>${u.title}</strong> • By ${u.submittedBy} (${u.date})</p>
+          ${u.photo ? `<img src="${u.photo}" alt="Proof" style="width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />` : ''}
+          <textarea id="ruRem" class="textarea-box" style="margin-bottom:10px;">${u.remarks}</textarea>
+          <div class="input-group"><input id="ruNote" placeholder="Admin decision note..." /></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="ruAppBtn" class="btn-primary" style="flex:1;">Approve & Publish</button>
+            <button type="button" id="ruRejBtn" class="btn-outline btn-danger" style="flex:1;">Reject</button>
+          </div>
+        </div></div>`;
+    }
+
+    if (m === 'addPayment' && isAdmin) {
+      const custs = d.users.filter((u) => u.role === 'customer');
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Record Payment</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><select id="mProj">${d.projects.slice(0, 10).map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
-          <div class="input-group"><select id="mPayType"><option>Advance Payment</option><option>Partial Payment</option><option>Authority Charges</option><option>Final Payment</option></select></div>
-          <div class="input-group"><input id="mAmt" type="number" placeholder="Amount (₹)" value="50000" /></div>
-          <div class="input-group"><input id="mRef" placeholder="Transaction Reference" value="TXN-${Date.now().toString().slice(-6)}" /></div>
-          <button type="button" id="mSaveBtn" class="btn-primary">Save Payment</button>
+          <div class="input-group"><select id="pmProj">${d.projects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
+          <div class="input-group"><select id="pmCust">${custs.map((c) => `<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
+          <div class="form-grid-2">
+            <div class="input-group"><input id="pmAmt" type="number" placeholder="Amount (₹)" value="100000" /></div>
+            <div class="input-group"><select id="pmMethod"><option>UPI</option><option>NEFT / RTGS</option><option>Bank Transfer</option><option>Cheque</option></select></div>
+          </div>
+          <div class="input-group"><input id="pmRef" value="TXN-${Date.now().toString().slice(-6)}" placeholder="Transaction Ref" /></div>
+          <button type="button" id="mSaveBtn" class="btn-primary">Save Payment & Generate Invoice</button>
         </div></div>`;
     }
-    if (m === 'addDoc' || m === 'addQuery') {
+
+    if (typeof m === 'object' && m.type === 'invoice') {
+      const pay = d.payments.find((x) => x.id === m.paymentId); if (!pay) return '';
+      const pr = d.projects.find((p) => p.id === pay.projectId);
+      const cust = d.users.find((u) => u.id === pay.customerId);
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>${m === 'addDoc' ? 'Upload Document / Drawing' : 'Record Query / Objection'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="mTitle" placeholder="${m === 'addDoc' ? 'Document Name (e.g. GFC_Plan.pdf)' : 'Query Title'}" /></div>
-          <div class="input-group"><select id="mProj">${d.projects.slice(0, 10).map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
-          ${m === 'addDoc' ? `<div class="input-group"><select id="mCat"><option>Building Plans</option><option>Architectural Drawings</option><option>GFC Drawings</option><option>3D Views</option><option>Approval Certificates</option></select></div>` : `<textarea id="mDesc" class="textarea-box" placeholder="Query details..." style="margin-bottom:10px;"></textarea>`}
-          <button type="button" id="mSaveBtn" class="btn-primary">Save</button>
+          <div class="card-title-row"><strong>Invoice — ${pay.invoiceNo}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="invoice-sheet" id="invPrintable">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:10px;">
+              <div><strong style="font-size:17px;">SANCTIONS ARCHITECTURE</strong><div style="font-size:11.5px;color:var(--text-500);">Building Approval & Project Management</div></div>
+              <div style="text-align:right;"><strong>${pay.invoiceNo}</strong><div style="font-size:11.5px;color:var(--text-500);">Date: ${pay.date}</div></div>
+            </div>
+            <p style="font-size:13px;margin:4px 0;"><strong>Billed To:</strong> ${cust?.name || 'Customer'} (${cust?.phone || ''})</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Project:</strong> ${pr?.title || pay.projectId} (${pay.projectId})</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Payment Method:</strong> ${pay.method || 'Bank Transfer'} • <strong>Ref:</strong> ${pay.ref}</p>
+            <div style="background:var(--green-50);padding:12px;border-radius:10px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+              <strong>Amount Paid (${pay.status})</strong>
+              <strong style="font-size:20px;color:#15803d;">${S.inr(pay.amount)}</strong>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="button" id="dlInvPdfBtn" class="btn-primary" style="flex:1;">${M.I('download', 15)} Download Invoice PDF</button>
+          </div>
         </div></div>`;
     }
-    if (typeof m === 'object' && m.type === 'editUser') {
-      const u = d.users.find((x) => x.id === m.userId); if (!u) return '';
+
+    if (typeof m === 'object' && m.type === 'previewDoc') {
+      const doc = d.documents.find((x) => x.id === m.docId); if (!doc) return '';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Edit ${u.name}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="mName" value="${u.name}" /></div>
-          <div class="input-group"><input id="mEmail" value="${u.email}" /></div>
-          <div class="input-group"><input id="mPhone" value="${u.phone || ''}" /></div>
-          <button type="button" id="mSaveBtn" class="btn-primary">Update Account</button>
+          <div class="card-title-row"><strong>Preview: ${doc.name}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <p style="font-size:13px;color:var(--text-500);">Type: ${doc.type} • Version: ${doc.version} • Uploaded By: ${doc.uploadedBy} (${doc.uploadDate})</p>
+          <img src="${M.generateRelatedSectionPhoto({ id: doc.id, title: doc.name, category: doc.type, section: 'Documents & Drawings' })}" alt="${doc.name}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:12px;" />
+          <button type="button" class="btn-primary" onclick="window.SanctionsStore.downloadTextFile('${doc.name}', 'Sanctions File: ${doc.name}')">${M.I('download', 15)} Download</button>
         </div></div>`;
     }
+
+    if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
+      const isDrw = m === 'empUploadDrw';
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Upload ${isDrw ? 'Drawing' : 'Document'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="udName" placeholder="${isDrw ? 'Drawing Name (e.g. Floor_Plan_v3.pdf)' : 'Document Name (e.g. Tax_Receipt.pdf)'}" /></div>
+          <div class="input-group"><input id="udType" value="${isDrw ? 'Architectural Drawing' : 'Property Document'}" placeholder="Type" /></div>
+          ${isDrw ? '<div class="input-group"><input id="udVer" value="v1.0" placeholder="Version" /></div>' : ''}
+          <button type="button" id="mSaveBtn" class="btn-primary">Upload to Project</button>
+        </div></div>`;
+    }
+
+    if (m === 'empSubmitUpdate') {
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Submit Project Update</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><select id="suStage">${S.APPROVAL_STAGES.map((s, i) => `<option value="${i}">${i + 1}. ${s}</option>`).join('')}</select></div>
+          <div class="input-group"><input id="suPct" type="number" value="80" placeholder="Progress %" /></div>
+          <textarea id="suRem" class="textarea-box" placeholder="Describe completed work..." style="margin-bottom:10px;"></textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Submit for Admin Approval</button>
+        </div></div>`;
+    }
+
+    if (m === 'raiseQuery') {
+      const myProjs = user.role === 'customer' ? d.projects.filter((p) => p.customerIds.includes(user.id)) : d.projects.filter((p) => p.employeeIds.includes(user.id));
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Raise Query</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><select id="rqProj">${myProjs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
+          <div class="input-group"><input id="rqTitle" placeholder="Query Title *" /></div>
+          <textarea id="rqDesc" class="textarea-box" placeholder="Query description..." style="margin-bottom:10px;"></textarea>
+          <div class="input-group"><input id="rqAtt" placeholder="Attachment filename (optional)" /></div>
+          <button type="button" id="mSaveBtn" class="btn-primary">Submit Query</button>
+        </div></div>`;
+    }
+
     return '';
   }
 
@@ -131,7 +296,7 @@
       const roles = [
         { role: 'admin', label: 'Admin', demo: 'admin@archportal.in' },
         { role: 'employee', label: 'Employee', demo: 'arjun@archportal.in' },
-        { role: 'customer', label: 'Customer', demo: 'ravi@client.com' },
+        { role: 'customer', label: 'Customer', demo: '9876543210' },
       ];
       const active = roles.find((r) => r.role === st.loginRole) || roles[0];
       root.innerHTML = `
@@ -140,11 +305,11 @@
             <div class="login-hero">
               <div style="display:flex;align-items:center;gap:10px;">${SANCTIONS_LOGO_SVG(40)}<span style="font-size:26px;font-weight:800;">Sanctions</span></div>
               <div class="login-hero-tagline">Work • Assign • Review • Approve</div>
-              <p class="login-hero-desc">Role-separated portal for Admin, Employees, and Customers — ensuring every work update is verified and approved by Admin before reaching Customers.</p>
+              <p class="login-hero-desc">Role-separated portal for Admin, Employees, and Customers — synchronized in real time.</p>
               <div class="login-hero-list">
-                <div>✅ Admin: Projects, Pipelines, Tasks, Update Approvals & Payments</div>
-                <div>✅ Employee: Assigned Projects, Tasks, Site Visits & Work Proof</div>
-                <div>✅ Customer: Approved Progress, Drawings, Certificates & Payments</div>
+                <div>✅ Admin: Projects, Employees, Customers, Meetings, Payments & Approvals</div>
+                <div>✅ Employee: Assigned Projects, Attendance, Meetings, Drawings & Updates</div>
+                <div>✅ Customer: Project Tracking, Invoices, Meetings, Documents & Queries</div>
               </div>
             </div>
             <div class="login-form-pane">
@@ -154,7 +319,7 @@
               <div class="role-tabs-grid">
                 ${roles.map((r) => `<button type="button" class="role-tab-card ${st.loginRole === r.role ? 'active' : ''}" data-pick-role="${r.role}">${ROLE_SVG[r.role]}<span>${r.label}</span></button>`).join('')}
               </div>
-              <div class="input-group"><span>✉️</span><input id="lId" placeholder="Email / Mobile Number" /></div>
+              <div class="input-group"><span>✉️</span><input id="lId" placeholder="${st.loginRole === 'customer' ? 'Registered Mobile Number' : 'Email / Mobile Number'}" /></div>
               <div class="input-group"><span>🔒</span><input id="lPwd" type="${st.showPwd ? 'text' : 'password'}" placeholder="Password" /><button type="button" id="eyeBtn" class="eye-btn">${st.showPwd ? '🙈' : '👁️'}</button></div>
               ${st.loginError ? `<div class="error-banner">${st.loginError}</div>` : ''}
               <button type="button" id="loginBtn" class="btn-login-blue">Login</button>
@@ -166,33 +331,34 @@
 
       root.querySelectorAll('[data-pick-role]').forEach((b) => { b.onclick = () => { st.loginRole = b.dataset.pickRole; st.loginError = null; render(); }; });
       if (document.getElementById('eyeBtn')) document.getElementById('eyeBtn').onclick = () => { st.showPwd = !st.showPwd; render(); };
-      document.getElementById('forgotBtn').onclick = () => S.toast('Demo password: password123');
+      document.getElementById('forgotBtn').onclick = () => S.toast('Contact Admin to reset your password.');
       document.getElementById('fillDemoBtn').onclick = () => {
         document.getElementById('lId').value = active.demo;
-        if (document.getElementById('lPwd')) document.getElementById('lPwd').value = 'password123';
+        document.getElementById('lPwd').value = 'password123';
       };
       document.getElementById('loginBtn').onclick = () => {
         const idv = document.getElementById('lId').value.trim().toLowerCase();
-        const found = st.data.users.find((u) => u.role === st.loginRole && (u.email.toLowerCase() === idv || u.phone === idv));
+        const pwd = document.getElementById('lPwd').value;
+        const found = st.data.users.find((u) => u.role === st.loginRole && ((u.email && u.email.toLowerCase() === idv) || u.phone === idv));
         if (!found) { st.loginError = `No ${st.loginRole} account found.`; render(); return; }
         if (found.status !== 'Active') { st.loginError = 'Account deactivated by Admin.'; render(); return; }
-        if (found.password !== document.getElementById('lPwd').value) { st.loginError = 'Incorrect password.'; render(); return; }
+        if (!S.verifyPwd(pwd, found.passwordHash)) { st.loginError = 'Incorrect password.'; render(); return; }
         st.userId = found.id; st.page = 'dashboard'; st.loginError = null; st.notifOpen = false; S.persist(); S.toast(`Welcome, ${found.name}!`); render();
       };
       return;
     }
 
     const role = user.role;
-    const brandTitle = role === 'admin' ? 'Project Admin' : role === 'employee' ? 'Employee Portal' : 'Project Portal';
+    const brandTitle = role === 'admin' ? 'Project Admin' : role === 'employee' ? 'Employee Portal' : 'Customer Portal';
     const sideNav = role === 'admin' ? window.AdminPortal.ADMIN_SIDEBAR : role === 'employee' ? window.EmployeePortal.EMP_SIDEBAR : window.CustomerPortal.CUST_SIDEBAR;
     const footNav = role === 'admin' ? window.AdminPortal.ADMIN_MOBILE_FOOTER : role === 'employee' ? window.EmployeePortal.EMP_FOOTER : window.CustomerPortal.CUST_FOOTER;
     const pendingBadge = st.data.updateApprovals.filter((u) => u.status === 'Pending').length;
-    const unread = st.data.notifications.filter((n) => n.role === role && !n.read).length;
+    const myNotifs = st.data.notifications.filter((n) => n.targetRole === role && (!n.targetUserId || n.targetUserId === user.id));
+    const unread = myNotifs.filter((n) => !n.read).length;
 
     let mainHtml = '';
     if (st.notifOpen) {
-      const items = st.data.notifications.filter((n) => n.role === role);
-      mainHtml = `<div class="page-head"><h1 class="page-title">Notifications</h1><button type="button" id="markReadBtn" class="link-btn">Mark all read</button></div><div class="list-stack">${items.map((n) => `<div class="card" style="${!n.read ? 'border-color:var(--green-500);background:var(--green-50);' : ''}"><div class="card-title-row"><strong>${n.title}</strong><span style="font-size:11.5px;color:var(--text-400);">${n.time}</span></div><div style="font-size:13px;color:var(--text-700);">${n.message}</div></div>`).join('')}</div>`;
+      mainHtml = `<div class="page-head"><h1 class="page-title">Notifications</h1><button type="button" id="markReadBtn" class="link-btn">Mark all read</button></div><div class="list-stack">${myNotifs.map((n) => `<div class="card" style="${!n.read ? 'border-color:var(--green-500);background:var(--green-50);' : ''}"><div class="card-title-row"><strong>${n.title}</strong><span style="font-size:11.5px;color:var(--text-400);">${n.time}</span></div><div style="font-size:13px;color:var(--text-700);">${n.message}</div></div>`).join('') || '<div class="card">No notifications.</div>'}</div>`;
     } else if (role === 'admin') {
       mainHtml = window.AdminPortal.renderAdminPage(user);
     } else if (role === 'employee') {
@@ -212,21 +378,19 @@
                 ${role === 'admin' && k === 'approvals' && pendingBadge ? `<span class="sidebar-badge">${pendingBadge}</span>` : ''}
               </button>`).join('')}
           </div>
-          <button type="button" id="sideLogoutBtn" class="sidebar-logout">🚪 Logout</button>
+          <button type="button" id="sideLogoutBtn" class="sidebar-logout">${M.I('logout', 16)} Logout</button>
         </aside>
         <div class="site-main">
           <header class="mobile-header">
             <button type="button" id="mobMenuBtn" class="icon-btn" style="font-size:20px;">${st.notifOpen ? '←' : '☰'}</button>
             <div style="display:flex;align-items:center;gap:8px;">${S.LOGO_SVG(24)}<strong style="font-size:16.5px;">${brandTitle}</strong></div>
-            <button type="button" id="mobBellBtn" class="icon-btn" style="font-size:18px;">🔔${unread ? '<span class="bell-dot"></span>' : ''}</button>
+            <button type="button" id="mobBellBtn" class="icon-btn">${M.I('bell', 18)}${unread ? '<span class="bell-dot"></span>' : ''}</button>
           </header>
           <header class="site-topbar">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <strong style="font-size:17px;">${st.notifOpen ? 'Notifications' : (sideNav.find((x) => x[0] === st.page)?.[2] || brandTitle)}</strong>
-            </div>
+            <strong style="font-size:17px;">${st.notifOpen ? 'Notifications' : (sideNav.find((x) => x[0] === st.page)?.[2] || brandTitle)}</strong>
             <div style="display:flex;align-items:center;gap:12px;">
-              <button type="button" id="webBellBtn" class="icon-btn" style="border:1px solid var(--border);background:#f8fafc;width:36px;height:36px;">🔔${unread ? '<span class="bell-dot"></span>' : ''}</button>
-              <button type="button" class="chip active" data-go="${role === 'admin' ? 'settings' : 'profile'}">👤 ${user.name}</button>
+              <button type="button" id="webBellBtn" class="icon-btn" style="border:1px solid var(--border);background:#f8fafc;width:36px;height:36px;">${M.I('bell', 18)}${unread ? '<span class="bell-dot"></span>' : ''}</button>
+              <button type="button" class="chip active" data-go="${role === 'admin' ? 'settings' : 'profile'}">${user.name}</button>
             </div>
           </header>
           <main class="site-content">${mainHtml}</main>
@@ -238,13 +402,12 @@
           <div class="drawer-overlay" id="drawerOv"><div class="drawer-panel" onclick="event.stopPropagation()">
             <div class="sidebar-brand" style="padding:18px 14px;">${S.LOGO_SVG(26)}<strong>${brandTitle}</strong></div>
             <div class="sidebar-nav" style="padding:10px;">${sideNav.map(([k, ic, lbl]) => `<button type="button" class="sidebar-link ${st.page === k ? 'active' : ''}" data-go="${k}"><span>${ic} ${lbl}</span></button>`).join('')}</div>
-            <button type="button" id="drawerLogoutBtn" class="sidebar-logout" style="margin:12px;">🚪 Logout</button>
+            <button type="button" id="drawerLogoutBtn" class="sidebar-logout" style="margin:12px;">${M.I('logout', 16)} Logout</button>
           </div></div>` : ''}
-        ${renderModal()}
+        ${renderModal(user)}
       </div>`;
 
-    // Global shell bindings
-    document.querySelectorAll('[data-go]').forEach((el) => { el.onclick = () => { st.page = el.dataset.go; st.notifOpen = false; st.drawerOpen = false; render(); }; });
+    document.querySelectorAll('[data-go]').forEach((el) => { el.onclick = () => { st.page = el.dataset.go; st.notifOpen = false; st.drawerOpen = false; st.docProjectViewId = null; render(); }; });
     const doLogout = () => { st.userId = null; st.drawerOpen = false; S.persist(); S.toast('Logged out'); render(); };
     if (document.getElementById('sideLogoutBtn')) document.getElementById('sideLogoutBtn').onclick = doLogout;
     if (document.getElementById('drawerLogoutBtn')) document.getElementById('drawerLogoutBtn').onclick = doLogout;
@@ -253,57 +416,153 @@
     if (document.getElementById('drawerOv')) document.getElementById('drawerOv').onclick = () => { st.drawerOpen = false; render(); };
     if (document.getElementById('mobBellBtn')) document.getElementById('mobBellBtn').onclick = () => { st.notifOpen = !st.notifOpen; render(); };
     if (document.getElementById('webBellBtn')) document.getElementById('webBellBtn').onclick = () => { st.notifOpen = !st.notifOpen; render(); };
-    if (document.getElementById('markReadBtn')) document.getElementById('markReadBtn').onclick = () => { st.data.notifications.filter((n) => n.role === role).forEach((n) => { n.read = true; }); S.persist(); render(); };
+    if (document.getElementById('markReadBtn')) document.getElementById('markReadBtn').onclick = () => { myNotifs.forEach((n) => { n.read = true; }); S.persist(); render(); };
     if (document.getElementById('cpSavePwd')) document.getElementById('cpSavePwd').onclick = () => {
-      if (document.getElementById('cpOld').value !== user.password) return S.toast('Incorrect current password');
+      if (!S.verifyPwd(document.getElementById('cpOld').value, user.passwordHash)) return S.toast('Incorrect current password');
       const np = document.getElementById('cpNew').value; if (np.length < 6) return S.toast('Min 6 characters');
-      user.password = np; S.persist(); S.toast('Password updated!'); render();
+      user.passwordHash = S.hashPwd(np); S.persist(); S.toast('Password updated!'); render();
     };
 
-    // Modals
     document.querySelectorAll('[data-open-modal]').forEach((el) => { el.onclick = () => { st.modal = el.dataset.openModal; render(); }; });
-    document.querySelectorAll('[data-edit-u]').forEach((el) => { el.onclick = () => { st.modal = { type: 'editUser', userId: el.dataset.editU }; render(); }; });
     if (document.getElementById('mOv')) document.getElementById('mOv').onclick = () => { st.modal = null; render(); };
     if (document.getElementById('mClose')) document.getElementById('mClose').onclick = () => { st.modal = null; render(); };
+    if (document.getElementById('mClose2')) document.getElementById('mClose2').onclick = () => { st.modal = null; render(); };
+
+    if (document.getElementById('genPwdBtn')) document.getElementById('genPwdBtn').onclick = () => { document.getElementById('cpwInp').value = S.generatePassword(8); };
+    if (document.getElementById('setPwdBtn')) document.getElementById('setPwdBtn').onclick = () => {
+      const c = st.data.users.find((x) => x.id === st.modal.userId);
+      const pw = document.getElementById('cpwInp').value.trim();
+      if (!c || pw.length < 6) return S.toast('Password must be at least 6 characters');
+      c.passwordHash = S.hashPwd(pw);
+      st.modal.tempPwd = pw;
+      S.persist(); S.toast(`Password updated for ${c.name}!`);
+    };
+    if (document.getElementById('copyCredBtn')) document.getElementById('copyCredBtn').onclick = () => {
+      const c = st.data.users.find((x) => x.id === st.modal.userId);
+      const pw = document.getElementById('cpwInp').value.trim() || '(set password first)';
+      const txt = `Sanctions Customer Portal Login\nMobile: ${c.phone}\nPassword: ${pw}`;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      S.toast('Login details copied!');
+    };
+    if (document.getElementById('shareCredBtn')) document.getElementById('shareCredBtn').onclick = () => {
+      const c = st.data.users.find((x) => x.id === st.modal.userId);
+      const pw = document.getElementById('cpwInp').value.trim() || '(set password first)';
+      const txt = encodeURIComponent(`Sanctions Customer Login\nMobile: ${c.phone}\nPassword: ${pw}`);
+      window.open(`https://wa.me/91${c.phone}?text=${txt}`, '_blank');
+    };
+    if (document.getElementById('dlInvPdfBtn')) document.getElementById('dlInvPdfBtn').onclick = () => { window.print(); };
+    if (document.getElementById('ruAppBtn')) document.getElementById('ruAppBtn').onclick = () => {
+      const u = st.data.updateApprovals.find((x) => x.id === st.modal.updateId);
+      if (u) {
+        u.status = 'Approved'; u.remarks = document.getElementById('ruRem').value; u.adminRemarks = document.getElementById('ruNote').value || 'Approved';
+        const pr = st.data.projects.find((p) => p.id === u.projectId);
+        if (pr) { pr.progress = u.progress; if (typeof u.stageIndex === 'number') pr.approvalStageIndex = u.stageIndex; }
+        S.notify('employee', u.employeeId, 'Update Approved', `${u.title} approved by Admin.`);
+        st.modal = null; S.persist(); S.toast('Approved & Published!'); render();
+      }
+    };
+    if (document.getElementById('ruRejBtn')) document.getElementById('ruRejBtn').onclick = () => {
+      const u = st.data.updateApprovals.find((x) => x.id === st.modal.updateId);
+      if (u) { u.status = 'Rejected'; u.adminRemarks = document.getElementById('ruNote').value || 'Corrections requested'; st.modal = null; S.persist(); S.toast('Rejected'); render(); }
+    };
+
     if (document.getElementById('mSaveBtn')) document.getElementById('mSaveBtn').onclick = () => {
       const m = st.modal;
       const d = st.data;
-      if (m === 'addCustomer' || m === 'addEmployee') {
-        const name = document.getElementById('mName').value.trim(); if (!name) return S.toast('Enter name');
-        const isEmp = m === 'addEmployee';
-        const rInfo = isEmp ? S.EMPLOYEE_ROLES.find((x) => x.role === document.getElementById('mRole').value) : null;
+      if (m === 'createProject' && role === 'admin') {
+        const title = document.getElementById('cpTitle').value.trim(); if (!title) return S.toast('Enter project name');
+        const pid = `PRJ-2025-${String(d.projects.length + 1).padStart(3, '0')}`;
+        const empIds = Array.from(document.querySelectorAll('.cp-emp-chk:checked')).map((x) => x.value);
+        const custId = document.getElementById('cpCust').value;
+        const loc = document.getElementById('cpLoc').value.trim() || 'Andhra Pradesh';
+        d.projects.unshift({
+          id: pid, title, description: document.getElementById('cpDesc').value || title, location: loc, assignedSite: loc,
+          type: document.getElementById('cpType').value, createdDate: new Date().toISOString().slice(0, 10),
+          startDate: new Date().toISOString().slice(0, 10), expectedCompletion: '2025-06-30',
+          status: 'In Progress', approvalStageIndex: 0, progress: 10, value: Number(document.getElementById('cpVal').value || 0),
+          drawingStatus: 'Pending', documentStatus: 'Pending', customerIds: [custId], employeeIds: empIds,
+          coverImg: S.BUILDING_IMG(title, loc, pid),
+        });
+        empIds.forEach((eid) => S.notify('employee', eid, 'New Project Assigned', `You were assigned to ${title}.`));
+        S.notify('customer', custId, 'New Project Created', `${title} is now active in your portal.`);
+      } else if (m === 'addEmployee' && role === 'admin') {
+        const name = document.getElementById('mName').value.trim(); if (!name) return S.toast('Enter employee name');
+        const rInfo = S.EMPLOYEE_ROLES.find((x) => x.role === document.getElementById('mRole').value);
+        const eid = `emp-${Date.now()}`;
         d.users.unshift({
-          id: `${isEmp ? 'emp' : 'cust'}-${Date.now()}`, name, email: document.getElementById('mEmail').value.trim() || `${name.toLowerCase().replace(/\s+/g, '')}@mail.com`,
-          phone: document.getElementById('mPhone').value.trim() || '9800000000', password: document.getElementById('mPwd').value || 'password123',
-          role: isEmp ? 'employee' : 'customer', status: 'Active', company: isEmp ? '' : (document.getElementById('mOrg')?.value || 'Client'),
-          designation: rInfo?.role || '', empRole: rInfo?.role || '', responsibility: rInfo?.resp || '',
-          photo: window.SanctionsMedia.generateRelatedSectionPhoto({ id: String(Date.now()), title: name, section: isEmp ? 'Employees' : 'Customers' })
+          id: eid, empCode: document.getElementById('mEmpCode').value.trim(), name,
+          designation: rInfo?.role || 'Staff', empRole: rInfo?.role || 'Staff', responsibility: rInfo?.resp || '',
+          workMode: document.getElementById('mWorkMode').value, email: document.getElementById('mEmail').value.trim(),
+          phone: document.getElementById('mPhone').value.trim(), passwordHash: S.hashPwd(document.getElementById('mPwd').value || 'password123'),
+          role: 'employee', status: document.getElementById('mStatus').value,
+          photo: M.generateRelatedSectionPhoto({ id: eid, title: name, section: 'Employees' }),
         });
-        S.log(`Created ${isEmp ? 'employee' : 'customer'} ${name}`);
-      } else if (m === 'addTask') {
-        const title = document.getElementById('mTitle').value.trim(); if (!title) return S.toast('Enter task title');
-        d.tasks.unshift({
-          id: `t-${Date.now()}`, title, projectId: document.getElementById('mProj').value, employeeId: document.getElementById('mEmp').value,
-          desc: document.getElementById('mDesc').value || title, instructions: document.getElementById('mDesc').value,
-          startDate: 'Today', dueDate: document.getElementById('mDue').value, category: 'Today',
-          priority: document.getElementById('mPrio').value, status: 'In Progress', proofReq: 'Photo / Document'
+        Array.from(document.querySelectorAll('.ae-proj-chk:checked')).forEach((chk) => {
+          const pr = d.projects.find((p) => p.id === chk.value);
+          if (pr && !pr.employeeIds.includes(eid)) pr.employeeIds.push(eid);
         });
-        S.log(`Task assigned: ${title}`);
-      } else if (m === 'addPayment') {
-        const amt = Number(document.getElementById('mAmt').value || 0);
-        const pid = document.getElementById('mProj').value;
-        d.payments.unshift({ id: `pay-${Date.now()}`, projectId: pid, customerId: 'cust-1', type: document.getElementById('mPayType').value, amount: amt, date: 'Today', ref: document.getElementById('mRef').value, status: 'Received' });
-        d.paymentTotals.received += amt; d.paymentTotals.pending = Math.max(0, d.paymentTotals.pending - amt);
-        S.log(`Payment recorded: ${S.inr(amt)}`);
-      } else if (m === 'addDoc') {
-        const docTitle = document.getElementById('mTitle').value || 'Drawing.pdf';
-        const docCat = document.getElementById('mCat').value;
-        d.documents.unshift({ id: `doc-${Date.now()}`, projectId: document.getElementById('mProj').value, name: docTitle, category: docCat, size: '2.0 MB', version: 'v1.0', uploadedBy: user.name, status: 'Approved', customerVisible: true, photo: window.SanctionsMedia.generateRelatedSectionPhoto({ id: String(Date.now()), title: docTitle, category: docCat, section: 'Documents & Drawings' }) });
-      } else if (m === 'addQuery') {
-        d.queries.unshift({ id: `q-${Date.now()}`, projectId: document.getElementById('mProj').value, raisedBy: user.name, assignedTo: 'emp-1', title: document.getElementById('mTitle').value || 'Query', desc: document.getElementById('mDesc').value, deadline: '05 Feb 2025', response: '', status: 'Open' });
-      } else if (typeof m === 'object' && m.type === 'editUser') {
-        const u = d.users.find((x) => x.id === m.userId);
-        if (u) { u.name = document.getElementById('mName').value.trim(); u.email = document.getElementById('mEmail').value.trim(); u.phone = document.getElementById('mPhone').value.trim(); }
+      } else if (m === 'addCustomer' && role === 'admin') {
+        const name = document.getElementById('mName').value.trim(); if (!name) return S.toast('Enter customer name');
+        const cid = `cust-${Date.now()}`;
+        d.users.unshift({
+          id: cid, customerCode: `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`, name,
+          company: document.getElementById('mOrg').value.trim() || 'Client', phone: document.getElementById('mPhone').value.trim(),
+          email: document.getElementById('mEmail').value.trim(), passwordHash: S.hashPwd(document.getElementById('mPwd').value || 'password123'),
+          role: 'customer', status: 'Active', photo: M.generateRelatedSectionPhoto({ id: cid, title: name, section: 'Customers' }),
+        });
+      } else if (m === 'scheduleMeeting' && role === 'admin') {
+        const title = document.getElementById('smTitle').value.trim(); if (!title) return S.toast('Enter meeting title');
+        const empIds = Array.from(document.querySelectorAll('.sm-emp-chk:checked')).map((x) => x.value);
+        const custId = document.getElementById('smCust').value;
+        d.meetings.unshift({
+          id: `mtg-${Date.now()}`, title, projectId: document.getElementById('smProj').value, customerId: custId,
+          employeeIds: empIds, date: document.getElementById('smDate').value, startTime: document.getElementById('smStart').value,
+          endTime: document.getElementById('smEnd').value, mode: document.getElementById('smMode').value,
+          locationOrLink: document.getElementById('smLoc').value, desc: document.getElementById('smDesc').value, status: 'Upcoming',
+        });
+        empIds.forEach((eid) => S.notify('employee', eid, 'Meeting Scheduled', `${title} on ${document.getElementById('smDate').value}`));
+        S.notify('customer', custId, 'Meeting Scheduled', `${title} on ${document.getElementById('smDate').value}`);
+      } else if (m === 'addPayment' && role === 'admin') {
+        const amt = Number(document.getElementById('pmAmt').value || 0);
+        d.payments.unshift({
+          id: `pay-${Date.now()}`, projectId: document.getElementById('pmProj').value, customerId: document.getElementById('pmCust').value,
+          type: 'Milestone Payment', amount: amt, date: new Date().toISOString().slice(0, 10),
+          method: document.getElementById('pmMethod').value, ref: document.getElementById('pmRef').value,
+          invoiceNo: `INV-2025-${String(d.payments.length + 1).padStart(3, '0')}`, status: 'Paid',
+        });
+      } else if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
+        const name = document.getElementById('udName').value.trim(); if (!name) return S.toast('Enter file name');
+        const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
+        d.documents.unshift({
+          id: `doc-${Date.now()}`, projectId: pr.id, customerId: pr.customerIds[0],
+          kind: m === 'empUploadDrw' ? 'drawing' : 'document', name, type: document.getElementById('udType').value,
+          version: document.getElementById('udVer')?.value || 'v1.0', uploadedBy: user.name,
+          uploadDate: new Date().toISOString().slice(0, 10), status: 'Pending', customerVisible: true,
+        });
+      } else if (m === 'empSubmitUpdate') {
+        const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
+        const sIdx = Number(document.getElementById('suStage').value);
+        d.updateApprovals.unshift({
+          id: `upd-${Date.now()}`, projectId: pr.id, title: `${S.APPROVAL_STAGES[sIdx]} – Update`,
+          stageIndex: sIdx, stage: S.APPROVAL_STAGES[sIdx], prevStatus: pr.status, proposedStatus: `${document.getElementById('suPct').value}%`,
+          progress: Number(document.getElementById('suPct').value || 50), submittedBy: user.name, employeeId: user.id,
+          date: new Date().toISOString().slice(0, 10), remarks: document.getElementById('suRem').value, photo: S.SITE_PHOTO, status: 'Pending',
+        });
+        S.notify('admin', null, 'Project Update Submitted', `${user.name} submitted an update for ${pr.title}.`);
+      } else if (m === 'raiseQuery') {
+        const title = document.getElementById('rqTitle').value.trim(); if (!title) return S.toast('Enter query title');
+        const pid = document.getElementById('rqProj').value;
+        const pr = d.projects.find((p) => p.id === pid);
+        const desc = document.getElementById('rqDesc').value.trim();
+        const qid = `q-${Date.now()}`;
+        d.queries.unshift({
+          id: qid, projectId: pid, customerId: pr?.customerIds[0] || user.id, raisedById: user.id, raisedByName: user.name,
+          title, desc, attachment: document.getElementById('rqAtt').value.trim(), date: new Date().toISOString().slice(0, 10),
+          status: 'Open', unreadByAdmin: true, unreadByUser: false,
+          messages: [{ id: `m-${Date.now()}`, senderId: user.id, senderName: user.name, role: user.role, text: desc || title, time: 'Just now' }],
+        });
+        st.selectedQueryId = qid;
+        S.notify('admin', null, 'New Query Raised', `${user.name}: ${title}`);
       }
       st.modal = null; S.persist(); S.toast('Saved!'); render();
     };
@@ -315,8 +574,6 @@
 
   render();
   if (showSplash) {
-    setTimeout(() => {
-      if (showSplash) { showSplash = false; render(); }
-    }, 1350);
+    setTimeout(() => { if (showSplash) { showSplash = false; render(); } }, 1250);
   }
 })();
