@@ -335,6 +335,70 @@ drop policy if exists "submissions_member_rw" on public.task_submissions;
 create policy "submissions_member_rw" on public.task_submissions for all to authenticated
 using (submitter_id = auth.uid()) with check (submitter_id = auth.uid());
 
+-- Employee & Customer read/write policies for remaining tables
+drop policy if exists "employees_member_read" on public.employees;
+create policy "employees_member_read" on public.employees for select to authenticated using (true);
+
+drop policy if exists "customers_self_read" on public.customers;
+create policy "customers_self_read" on public.customers for select to authenticated using (profile_id = auth.uid());
+
+drop policy if exists "project_assignments_member_read" on public.project_assignments;
+create policy "project_assignments_member_read" on public.project_assignments for select to authenticated using (
+  exists (select 1 from public.employees e where e.id = project_assignments.employee_id and e.profile_id = auth.uid())
+);
+
+drop policy if exists "project_customers_member_read" on public.project_customers;
+create policy "project_customers_member_read" on public.project_customers for select to authenticated using (
+  exists (select 1 from public.customers c where c.id = project_customers.customer_id and c.profile_id = auth.uid())
+);
+
+drop policy if exists "attendance_employee_rw" on public.attendance;
+create policy "attendance_employee_rw" on public.attendance for all to authenticated using (
+  exists (select 1 from public.employees e where e.id = attendance.employee_id and e.profile_id = auth.uid())
+) with check (
+  exists (select 1 from public.employees e where e.id = attendance.employee_id and e.profile_id = auth.uid())
+);
+
+drop policy if exists "meetings_member_read" on public.meetings;
+create policy "meetings_member_read" on public.meetings for select to authenticated using (
+  exists (select 1 from public.customers c where c.id = meetings.customer_id and c.profile_id = auth.uid())
+  or exists (select 1 from public.project_assignments pa join public.employees e on e.id = pa.employee_id where pa.project_id = meetings.project_id and e.profile_id = auth.uid())
+);
+
+drop policy if exists "payments_customer_read" on public.payments;
+create policy "payments_customer_read" on public.payments for select to authenticated using (
+  exists (select 1 from public.customers c where c.id = payments.customer_id and c.profile_id = auth.uid())
+);
+
+drop policy if exists "communications_member_rw" on public.communications;
+create policy "communications_member_rw" on public.communications for all to authenticated using (
+  sender_id = auth.uid()
+  or exists (select 1 from public.project_assignments pa join public.employees e on e.id = pa.employee_id where pa.project_id = communications.project_id and e.profile_id = auth.uid())
+  or exists (select 1 from public.project_customers pc join public.customers c on c.id = pc.customer_id where pc.project_id = communications.project_id and c.profile_id = auth.uid())
+) with check (sender_id = auth.uid());
+
+drop policy if exists "site_visits_member_rw" on public.site_visits;
+create policy "site_visits_member_rw" on public.site_visits for all to authenticated using (
+  exists (select 1 from public.project_assignments pa join public.employees e on e.id = pa.employee_id where pa.project_id = site_visits.project_id and e.profile_id = auth.uid())
+  or exists (select 1 from public.project_customers pc join public.customers c on c.id = pc.customer_id where pc.project_id = site_visits.project_id and c.profile_id = auth.uid())
+) with check (
+  exists (select 1 from public.project_assignments pa join public.employees e on e.id = pa.employee_id where pa.project_id = site_visits.project_id and e.profile_id = auth.uid())
+);
+
+drop policy if exists "notifications_member_rw" on public.notifications;
+create policy "notifications_member_rw" on public.notifications for all to authenticated using (
+  target_user_id = auth.uid() or target_role = public.current_user_role()
+) with check (true);
+
+drop policy if exists "project_history_member_read" on public.project_history;
+create policy "project_history_member_read" on public.project_history for select to authenticated using (
+  exists (select 1 from public.project_assignments pa join public.employees e on e.id = pa.employee_id where pa.project_id = project_history.project_id and e.profile_id = auth.uid())
+  or exists (select 1 from public.project_customers pc join public.customers c on c.id = pc.customer_id where pc.project_id = project_history.project_id and c.profile_id = auth.uid())
+);
+
+drop policy if exists "activity_logs_member_rw" on public.activity_logs;
+create policy "activity_logs_member_rw" on public.activity_logs for all to authenticated using (actor_id = auth.uid()) with check (actor_id = auth.uid());
+
 -- Private Storage Bucket
 insert into storage.buckets (id, name, public)
 values ('sanctions-files', 'sanctions-files', false)
