@@ -567,11 +567,20 @@
     if (document.getElementById('drawerOv')) document.getElementById('drawerOv').onclick = () => { st.drawerOpen = false; render(); };
     if (document.getElementById('mobBellBtn')) document.getElementById('mobBellBtn').onclick = () => { st.notifOpen = !st.notifOpen; render(); };
     if (document.getElementById('webBellBtn')) document.getElementById('webBellBtn').onclick = () => { st.notifOpen = !st.notifOpen; render(); };
-    if (document.getElementById('markReadBtn')) document.getElementById('markReadBtn').onclick = () => { myNotifs.forEach((n) => { n.read = true; }); S.persist(); render(); };
-    if (document.getElementById('cpSavePwd')) document.getElementById('cpSavePwd').onclick = () => {
-      if (!S.verifyPwd(document.getElementById('cpOld').value, user.passwordHash)) return S.toast('Incorrect current password');
+    if (document.getElementById('markReadBtn')) document.getElementById('markReadBtn').onclick = async () => {
+      try {
+        const ids = myNotifs.map((n) => n.id);
+        if (ids.length) await window.sb.from('notifications').update({ is_read: true }).in('id', ids);
+        await S.loadAllData(); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('cpSavePwd')) document.getElementById('cpSavePwd').onclick = async () => {
       const np = document.getElementById('cpNew').value; if (np.length < 6) return S.toast('Min 6 characters');
-      user.passwordHash = S.hashPwd(np); S.persist(); S.toast('Password updated!'); render();
+      try {
+        const { error } = await window.sb.auth.updateUser({ password: np });
+        if (error) throw error;
+        S.toast('Password updated in Supabase!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
 
     document.querySelectorAll('[data-open-modal]').forEach((el) => { el.onclick = () => { st.modal = el.dataset.openModal; render(); }; });
@@ -580,13 +589,15 @@
     if (document.getElementById('mClose2')) document.getElementById('mClose2').onclick = () => { st.modal = null; render(); };
 
     if (document.getElementById('genPwdBtn')) document.getElementById('genPwdBtn').onclick = () => { document.getElementById('cpwInp').value = S.generatePassword(8); };
-    if (document.getElementById('setPwdBtn')) document.getElementById('setPwdBtn').onclick = () => {
+    if (document.getElementById('setPwdBtn')) document.getElementById('setPwdBtn').onclick = async () => {
       const c = st.data.users.find((x) => x.id === st.modal.userId);
       const pw = document.getElementById('cpwInp').value.trim();
       if (!c || pw.length < 6) return S.toast('Password must be at least 6 characters');
-      c.passwordHash = S.hashPwd(pw);
-      st.modal.tempPwd = pw;
-      S.persist(); S.toast(`Password updated for ${c.name}!`);
+      try {
+        await S.callAdminUserApi({ action: 'reset_password', userId: c.profileId || c.id, password: pw });
+        st.modal.tempPwd = pw;
+        S.toast(`Password updated in Supabase Auth for ${c.name}!`);
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
     if (document.getElementById('copyCredBtn')) document.getElementById('copyCredBtn').onclick = () => {
       const c = st.data.users.find((x) => x.id === st.modal.userId);
@@ -602,19 +613,40 @@
       window.open(`https://wa.me/91${c.phone}?text=${txt}`, '_blank');
     };
     if (document.getElementById('dlInvPdfBtn')) document.getElementById('dlInvPdfBtn').onclick = () => { window.print(); };
-    if (document.getElementById('ruAppBtn')) document.getElementById('ruAppBtn').onclick = () => {
+    if (document.getElementById('ruAppBtn')) document.getElementById('ruAppBtn').onclick = async () => {
       const u = st.data.updateApprovals.find((x) => x.id === st.modal.updateId);
-      if (u) {
-        u.status = 'Approved'; u.remarks = document.getElementById('ruRem').value; u.adminRemarks = document.getElementById('ruNote').value || 'Approved';
-        const pr = st.data.projects.find((p) => p.id === u.projectId);
-        if (pr) { pr.progress = u.progress; if (typeof u.stageIndex === 'number') pr.approvalStageIndex = u.stageIndex; }
-        S.notify('employee', u.employeeId, 'Update Approved', `${u.title} approved by Admin.`);
-        st.modal = null; S.persist(); S.toast('Approved & Published!'); render();
-      }
+      if (!u) return;
+      try {
+        const note = document.getElementById('ruNote').value || 'Approved';
+        const { error } = await window.sb.from('task_submissions').update({
+          status: 'Approved', reviewer_id: st.userId, reviewer_name: user.name,
+          reviewed_at: new Date().toISOString(), feedback: note,
+        }).eq('id', u.id);
+        if (error) throw error;
+        await window.sb.from('task_reviews').insert({
+          submission_id: u.id, reviewer_id: st.userId, reviewer_name: user.name, decision: 'Approved', comment: note,
+        });
+        await S.notify('employee', u.submitterId, 'Update Approved', `${u.title} approved by Admin.`);
+        st.modal = null; await S.loadAllData(); S.toast('Approved & Published!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
-    if (document.getElementById('ruRejBtn')) document.getElementById('ruRejBtn').onclick = () => {
+    if (document.getElementById('ruRejBtn')) document.getElementById('ruRejBtn').onclick = async () => {
       const u = st.data.updateApprovals.find((x) => x.id === st.modal.updateId);
-      if (u) { u.status = 'Rejected'; u.adminRemarks = document.getElementById('ruNote').value || 'Corrections requested'; st.modal = null; S.persist(); S.toast('Rejected'); render(); }
+      if (!u) return;
+      const note = (document.getElementById('ruNote').value || '').trim();
+      if (!note) return S.toast('Please enter a rejection reason.');
+      try {
+        const { error } = await window.sb.from('task_submissions').update({
+          status: 'Rejected', reviewer_id: st.userId, reviewer_name: user.name,
+          reviewed_at: new Date().toISOString(), feedback: note,
+        }).eq('id', u.id);
+        if (error) throw error;
+        await window.sb.from('task_reviews').insert({
+          submission_id: u.id, reviewer_id: st.userId, reviewer_name: user.name, decision: 'Rejected', comment: note,
+        });
+        await S.notify('employee', u.submitterId, 'Update Rejected', `${u.title}: ${note}`);
+        st.modal = null; await S.loadAllData(); S.toast('Rejected'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
 
     if (document.getElementById('mSaveBtn')) document.getElementById('mSaveBtn').onclick = async () => {

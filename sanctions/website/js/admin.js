@@ -364,7 +364,6 @@
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Name *</div><div class="input-group"><input id="cpClientName" placeholder="Enter client name" /></div></div>
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Email Address *</div><div class="input-group"><input id="cpClientEmail" type="email" placeholder="client@example.com" /></div></div>
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Mobile Number *</div><div class="input-group"><input id="cpClientMobile" placeholder="10-digit mobile number" /></div></div>
-            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Details</div><div class="input-group"><input id="cpClientDetails" placeholder="Company, city or notes" /></div></div>
           </div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Assign Employees (Searchable Multi-Select)</div>
@@ -565,18 +564,16 @@
         <div class="card">
           <div class="form-grid-2">
             <div class="input-group"><input id="aeName" placeholder="Full Name *" /></div>
-            <div class="input-group"><input id="aeCode" value="EMP-${101 + d.users.filter((u) => u.role === 'employee').length}" placeholder="Employee ID *" /></div>
-            <div class="input-group"><input id="aeEmail" placeholder="Email Address *" /></div>
+            <div class="input-group"><input id="aeCode" placeholder="Employee ID *" /></div>
+            <div class="input-group"><input id="aeDesig" placeholder="Employee Designation *" /></div>
+            <div class="input-group"><input id="aeEmail" type="email" placeholder="Email Address *" /></div>
             <div class="input-group"><input id="aePhone" placeholder="Mobile Number *" /></div>
-          </div>
-          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Work Mode *</div>
-          <div class="input-group"><select id="aeMode"><option>Work From Office</option><option>Work From Home</option></select></div>
-          <div class="form-grid-2">
-            <div class="input-group"><select id="aeRole">${S.EMPLOYEE_ROLES.map((r) => `<option value="${r.role}">${r.role}</option>`).join('')}</select></div>
             <div class="input-group"><select id="aeStatus"><option>Active</option><option>Inactive</option></select></div>
           </div>
-          <div class="input-group"><input id="aePwd" placeholder="Initial Password (min 6 chars)" value="password123" /></div>
-          <button type="button" id="aeSaveBtn" class="btn-primary">Create Employee & Open Credentials</button>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Work Mode *</div>
+          <div class="input-group"><select id="aeMode"><option value="Work From Office">Work From Office</option><option value="Work From Home">Work From Home</option></select></div>
+          <div class="input-group"><input id="aePwd" type="password" placeholder="Initial Password (min 6 chars) *" autocomplete="new-password" /></div>
+          <button type="button" id="aeSaveBtn" class="btn-primary">Create Employee &amp; Open Credentials</button>
         </div>`;
     }
 
@@ -868,15 +865,16 @@
       </div>`;
   }
 
-  function updateProjectStatus(p, newStatus, byName, note) {
-    p.status = newStatus;
-    if (newStatus === 'Completed') p.progress = 100;
-    p.statusHistory = p.statusHistory || [];
-    p.statusHistory.push({ status: newStatus, by: byName, date: new Date().toLocaleString(), note: note || `Status changed to ${newStatus}` });
-    (p.employeeIds || []).forEach((eid) => S.notify('employee', eid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`));
-    (p.customerIds || []).forEach((cid) => S.notify('customer', cid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`));
-    S.log(`Project ${p.title} status changed to ${newStatus}`, p.id);
-    S.persist();
+  async function updateProjectStatus(p, newStatus, byName, note) {
+    const updates = { status: newStatus };
+    if (newStatus === 'Completed') updates.progress = 100;
+    await window.sb.from('projects').update(updates).eq('id', p.id);
+    await window.sb.from('project_history').insert({
+      project_id: p.id, status: newStatus, changed_by: byName, note: note || `Status changed to ${newStatus}`,
+    });
+    for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`);
+    for (const cid of (p.customerIds || [])) await S.notify('customer', cid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`);
+    await S.logActivity(`Project ${p.title} status changed to ${newStatus}`, p.id);
   }
 
   function bindAdminEvents(render) {
@@ -945,7 +943,6 @@
       const cName = document.getElementById('cpClientName').value.trim();
       const cEmail = document.getElementById('cpClientEmail').value.trim();
       const cPhone = document.getElementById('cpClientMobile').value.trim();
-      const cDetails = document.getElementById('cpClientDetails').value.trim();
       const val = Number(document.getElementById('cpVal').value || 0);
 
       if (!title || !addr || !cName || !cPhone || !cEmail) return S.toast('Please fill Project Name, Address, Client Name, Email and Mobile Number');
@@ -968,7 +965,7 @@
           const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
           const { data: newCust, error: cErr } = await window.sb.from('customers').insert({
             profile_id: authRes.userId, customer_code: custCode, name: cName,
-            company: cDetails || cName, email: cEmail, phone: cPhone, address: addr, details: cDetails,
+            company: cName, email: cEmail, phone: cPhone, address: addr, details: '',
           }).select().single();
           if (cErr) throw cErr;
           customerId = newCust.id;
@@ -1066,11 +1063,14 @@
 
     if (document.getElementById('aeSaveBtn')) document.getElementById('aeSaveBtn').onclick = async () => {
       const name = document.getElementById('aeName').value.trim();
+      const empCode = document.getElementById('aeCode').value.trim();
+      const designation = document.getElementById('aeDesig').value.trim();
       const phone = document.getElementById('aePhone').value.trim();
       const email = document.getElementById('aeEmail').value.trim();
       const pwd = document.getElementById('aePwd').value.trim();
-      if (!name || !phone || !email || pwd.length < 6) return S.toast('Enter employee name, email, mobile and password (min 6 chars)');
-      const rInfo = S.EMPLOYEE_ROLES.find((x) => x.role === document.getElementById('aeRole').value);
+      if (!name || !empCode || !designation || !phone || !email || pwd.length < 6) {
+        return S.toast('Enter Full Name, Employee ID, Designation, Email, Mobile and Password (min 6 chars)');
+      }
       const workMode = document.getElementById('aeMode').value;
       const btn = document.getElementById('aeSaveBtn');
       btn.disabled = true; btn.textContent = 'Creating Employee...';
@@ -1079,8 +1079,8 @@
           action: 'create', email, password: pwd, name, phone, role: 'employee', workMode,
         });
         const { data: newEmp, error } = await window.sb.from('employees').insert({
-          profile_id: authRes.userId, emp_code: document.getElementById('aeCode').value.trim(),
-          name, email, phone, designation: rInfo?.role || 'Staff', role_title: rInfo?.role || 'Staff',
+          profile_id: authRes.userId, emp_code: empCode,
+          name, email, phone, designation, role_title: designation,
           work_mode: workMode, status: document.getElementById('aeStatus').value,
         }).select().single();
         if (error) throw error;
@@ -1127,18 +1127,30 @@
     document.querySelectorAll('[data-dl-file]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlFile, `Sanctions Project File: ${el.dataset.dlFile}`); });
 
     document.querySelectorAll('[data-mflt]').forEach((el) => { el.onclick = () => { st.meetingFilter = el.dataset.mflt; render(); }; });
-    document.querySelectorAll('[data-mtg-cancel]').forEach((el) => { el.onclick = () => { const m = d.meetings.find((x) => x.id === el.dataset.mtgCancel); if (m) { m.status = 'Cancelled'; S.persist(); render(); } }; });
+    document.querySelectorAll('[data-mtg-cancel]').forEach((el) => {
+      el.onclick = async () => {
+        try {
+          const { error } = await window.sb.from('meetings').update({ status: 'Cancelled' }).eq('id', el.dataset.mtgCancel);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Meeting cancelled'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
     document.querySelectorAll('[data-upd-proj-stage]').forEach((el) => {
-      el.onchange = () => {
+      el.onchange = async () => {
         const p = d.projects.find((x) => x.id === el.dataset.updProjStage);
-        if (p) {
-          const idx = Number(el.value);
-          p.approvalStageIndex = idx;
-          p.progress = Math.round(((idx + 1) / S.APPROVAL_STAGES.length) * 100);
-          if (idx === S.APPROVAL_STAGES.length - 1) updateProjectStatus(p, 'Completed', 'Administrator', 'All approval stages completed');
-          else S.persist();
+        if (!p) return;
+        const idx = Number(el.value);
+        const newProgress = Math.round(((idx + 1) / S.APPROVAL_STAGES.length) * 100);
+        const updates = { approval_stage_index: idx, progress: newProgress };
+        if (idx === S.APPROVAL_STAGES.length - 1) updates.status = 'Completed';
+        try {
+          const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+          if (error) throw error;
+          await S.logActivity(`Updated approval stage to ${S.APPROVAL_STAGES[idx]}`, p.id);
+          await S.loadAllData();
           S.toast(`Stage updated to ${S.APPROVAL_STAGES[idx]}`); render();
-        }
+        } catch (err) { S.toast(`Error: ${err.message}`); }
       };
     });
     document.querySelectorAll('[data-af]').forEach((el) => { el.onclick = () => { st.approvalFilter = el.dataset.af; render(); }; });
@@ -1149,17 +1161,30 @@
     if (document.getElementById('attClearFlt')) document.getElementById('attClearFlt').onclick = () => { st.attDateFilter = ''; st.attEmpFilter = 'All'; st.attModeFilter = 'All'; render(); };
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
     document.querySelectorAll('[data-pick-q]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickQ; render(); }; });
-    document.querySelectorAll('[data-resolve-q]').forEach((el) => { el.onclick = () => { const q = d.queries.find((x) => x.id === el.dataset.resolveQ); if (q) { q.status = 'Resolved'; S.persist(); render(); } }; });
-    if (document.getElementById('admChatSend')) document.getElementById('admChatSend').onclick = () => {
+    document.querySelectorAll('[data-resolve-q]').forEach((el) => {
+      el.onclick = async () => {
+        try {
+          const { error } = await window.sb.from('communications').update({ status: 'Resolved' }).eq('id', el.dataset.resolveQ);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Query marked resolved'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+    if (document.getElementById('admChatSend')) document.getElementById('admChatSend').onclick = async () => {
       const q = d.queries.find((x) => x.id === st.selectedQueryId);
       const txt = document.getElementById('admChatInp').value.trim();
       if (!q || !txt) return;
-      q.messages.push({ id: `m-${Date.now()}`, senderId: st.userId, senderName: 'Administrator', role: 'admin', text: txt, time: 'Just now' });
-      S.notify('customer', q.customerId, 'Admin Replied', `${q.title}: ${txt}`);
-      S.persist(); render();
+      try {
+        const { error } = await window.sb.from('communications').insert({
+          project_id: q.projectId, sender_id: st.userId, sender_name: st.currentUser?.name || 'Administrator',
+          sender_role: 'admin', subject: q.title, message: txt, status: q.status || 'Open',
+        });
+        if (error) throw error;
+        await S.notify('customer', q.raisedById, 'Admin Replied', `${q.title}: ${txt}`);
+        await S.loadAllData(); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
     if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-project-backup.json', JSON.stringify(d, null, 2), 'application/json');
-    if (document.getElementById('resetDemoBtn')) document.getElementById('resetDemoBtn').onclick = () => { S.resetDemo(); S.toast('Demo data reset'); render(); };
   }
 
   window.AdminPortal = { ADMIN_SIDEBAR, ADMIN_MOBILE_FOOTER, renderTimeline, renderProjectDocsWorkspace, downloadProjectZip, renderAdminPage, bindAdminEvents };
