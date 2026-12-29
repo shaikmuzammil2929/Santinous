@@ -297,7 +297,7 @@
         <div class="login-page">
           <div class="login-container" style="max-width:440px;display:block;">
             <div class="login-form-pane">
-              <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">${SANCTIONS_LOGO_SVG(36)}<span style="font-size:24px;font-weight:800;color:#0f172a;">Sanctions Project</span></div>
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">${SANCTIONS_LOGO_SVG(36)}<span style="font-size:24px;font-weight:800;color:#0f172a;">Sanctions</span></div>
               <h2 class="login-heading">Set New Password</h2>
               <p style="font-size:13px;color:var(--text-500);margin:0 0 14px;text-align:center;">Enter a new password for your Sanctions Project account.</p>
               <div class="input-group"><input id="stpNew" type="password" placeholder="Enter new password (min 6 chars)" /></div>
@@ -496,7 +496,7 @@
     }
 
     const role = user.role;
-    const brandTitle = role === 'admin' ? 'Sanctions Project' : role === 'employee' ? 'Sanctions Project' : 'Sanctions Project';
+    const brandTitle = 'Sanctions';
     const sideNav = role === 'admin' ? window.AdminPortal.ADMIN_SIDEBAR : role === 'employee' ? window.EmployeePortal.EMP_SIDEBAR : window.CustomerPortal.CUST_SIDEBAR;
     const footNav = role === 'admin' ? window.AdminPortal.ADMIN_MOBILE_FOOTER : role === 'employee' ? window.EmployeePortal.EMP_FOOTER : window.CustomerPortal.CUST_FOOTER;
     const pendingBadge = st.data.updateApprovals.filter((u) => u.status === 'Pending').length;

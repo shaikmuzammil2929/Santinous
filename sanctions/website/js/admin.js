@@ -246,7 +246,7 @@
     if (st.page === 'dashboard') {
       return `
         <div class="page-head">
-          <h1 class="page-title">Sanctions Project — Admin Dashboard</h1>
+          <h1 class="page-title">Sanctions — Admin Dashboard</h1>
           <button type="button" class="btn-primary btn-sm hanging-action" data-go="approvals">${M.I('approvals', 15)} Tasks Approval</button>
         </div>
 
