@@ -358,15 +358,32 @@
     },
 
     async callAdminUserApi(payload) {
-      const { data: sess } = await window.sb.auth.getSession();
-      const token = sess?.session?.access_token;
-      if (!token) throw new Error('No active session token.');
-      const resp = await fetch('/api/admin-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload),
-      });
-      const json = await resp.json().catch(() => ({}));
+      let { data: sess } = await window.sb.auth.getSession();
+      let token = sess?.session?.access_token;
+      if (!token) {
+        const refreshed = await window.sb.auth.refreshSession().catch(() => ({ data: null }));
+        token = refreshed?.data?.session?.access_token;
+      }
+      if (!token) throw new Error('No active session token. Please log out and log in again.');
+
+      const postWithToken = async (jwt) => {
+        const resp = await fetch('/api/admin-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },
+          body: JSON.stringify(payload),
+        });
+        const json = await resp.json().catch(() => ({}));
+        return { resp, json };
+      };
+
+      let { resp, json } = await postWithToken(token);
+      if (resp.status === 401) {
+        const refreshed = await window.sb.auth.refreshSession().catch(() => ({ data: null }));
+        const freshToken = refreshed?.data?.session?.access_token;
+        if (freshToken && freshToken !== token) {
+          ({ resp, json } = await postWithToken(freshToken));
+        }
+      }
       if (!resp.ok) throw new Error(json.error || `Server error (${resp.status})`);
       return json;
     },

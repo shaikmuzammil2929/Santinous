@@ -10,8 +10,9 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL || 'https://ehasqprgidduxblmswsv.supabase.co';
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = (process.env.SUPABASE_URL || 'https://ehasqprgidduxblmswsv.supabase.co').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const anonKey = (process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoYXNxcHJnaWRkdXhibG1zd3N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1NDQ5NTMsImV4cCI6MjExNDEyMDk1M30.4svX3O3btkgF54lW2IpnPA6G9cGYaUhEuIebT4IZ8a0').trim();
   if (!serviceRoleKey) {
     return res.status(500).json({
       error: 'Missing SUPABASE_SERVICE_ROLE_KEY environment variable on server.',
@@ -19,7 +20,7 @@ module.exports = async function handler(req, res) {
   }
 
   const authHeader = req.headers.authorization || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '');
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     return res.status(401).json({ error: 'Missing Authorization Bearer token' });
   }
@@ -28,10 +29,17 @@ module.exports = async function handler(req, res) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Verify caller is authenticated Admin or Employer
-  const { data: callerData, error: callerErr } = await adminClient.auth.getUser(token);
+  // Verify caller is authenticated Admin or Employer (try service client, fallback to anon client)
+  let callerRes = await adminClient.auth.getUser(token);
+  if (callerRes.error || !callerRes.data?.user) {
+    const publicClient = createClient(supabaseUrl, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    callerRes = await publicClient.auth.getUser(token);
+  }
+  const { data: callerData, error: callerErr } = callerRes;
   if (callerErr || !callerData?.user) {
-    return res.status(401).json({ error: 'Invalid session token' });
+    return res.status(401).json({ error: `Invalid session token: ${callerErr?.message || 'Please log out and log in again.'}` });
   }
 
   const { data: callerProfile } = await adminClient
@@ -50,15 +58,29 @@ module.exports = async function handler(req, res) {
     if (!email || !password || !name || !role) {
       return res.status(400).json({ error: 'email, password, name, and role are required' });
     }
+    let uid = null;
     const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
       user_metadata: { name, phone, role },
     });
-    if (createErr) return res.status(400).json({ error: createErr.message });
+    if (createErr) {
+      if (String(createErr.message || '').toLowerCase().includes('already')) {
+        const { data: existingProf } = await adminClient.from('profiles').select('id').eq('email', email).maybeSingle();
+        if (existingProf?.id) {
+          uid = existingProf.id;
+        } else {
+          const { data: listData } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
+          const found = (listData?.users || []).find((u) => (u.email || '').toLowerCase() === email.toLowerCase());
+          if (found?.id) uid = found.id;
+        }
+      }
+      if (!uid) return res.status(400).json({ error: createErr.message });
+    } else {
+      uid = created.user.id;
+    }
 
-    const uid = created.user.id;
     const { error: profErr } = await adminClient.from('profiles').upsert({
       id: uid,
       role,
@@ -82,12 +104,13 @@ module.exports = async function handler(req, res) {
   }
 
   if (action === 'reset_password') {
-    const { userId, newPassword } = req.body || {};
-    if (!userId || !newPassword) {
-      return res.status(400).json({ error: 'userId and newPassword are required' });
+    const { userId, newPassword, password: bodyPassword } = req.body || {};
+    const targetPassword = newPassword || bodyPassword;
+    if (!userId || !targetPassword) {
+      return res.status(400).json({ error: 'userId and password are required' });
     }
     const { error: updErr } = await adminClient.auth.admin.updateUserById(userId, {
-      password: newPassword,
+      password: targetPassword,
     });
     if (updErr) return res.status(400).json({ error: updErr.message });
     return res.status(200).json({ ok: true });
