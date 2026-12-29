@@ -493,6 +493,7 @@ img, video, svg, canvas, iframe { max-width: 100%; display: block; }
 .tl-dot.active { background: #fff; border: 2px solid var(--green-600); color: var(--green-600); }
 .tl-dot.pending { background: #e2e8f0; color: #94a3b8; }
 .tl-line { position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: #cbd5e1; }
+.tl-item.done .tl-line { background: var(--green-600); }
 .tl-item:last-child .tl-line { display: none; }
 
 .textarea-box { width: 100%; min-height: 86px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; background: #fafcff; outline: none; }

@@ -34,13 +34,19 @@
 
   function renderTimeline(stageIdx, isOnHold) {
     return `
-      <div class="tl-connected">
+      <div class="timeline">
         ${S.APPROVAL_STAGES.map((label, idx) => {
           const cls = idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : 'pending';
+          const badge = cls === 'done' ? 'Completed' : cls === 'active' ? (isOnHold ? 'On Hold' : 'In Progress') : 'Pending';
+          const pillCls = cls === 'done' ? 'st-green' : cls === 'active' ? (isOnHold ? 'st-amber' : 'st-blue') : 'st-slate';
           return `
-            <div class="tl-node ${cls}">
-              <div class="tl-node-dot">${cls === 'done' ? '✓' : cls === 'active' ? (isOnHold ? '⏸' : '●') : idx + 1}</div>
-              <span>${label}</span>
+            <div class="tl-item ${cls}">
+              <div class="tl-line"></div>
+              <div class="tl-dot ${cls}">${cls === 'done' ? '✓' : cls === 'active' ? (isOnHold ? '⏸' : '●') : idx + 1}</div>
+              <div style="flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+                <strong style="font-size:13.5px;color:${cls === 'pending' ? 'var(--text-500)' : 'var(--text-900)'};">${idx + 1}. ${label}</strong>
+                <span class="status-pill ${pillCls}">${badge}</span>
+              </div>
             </div>`;
         }).join('')}
       </div>`;
