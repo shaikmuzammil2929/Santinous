@@ -52,10 +52,11 @@
       </div>`;
   }
 
-  function downloadProjectZip(projectId, mode, user) {
+  async function downloadProjectZip(projectId, mode, user) {
     const d = S.state.data;
     const p = d.projects.find((x) => x.id === projectId);
     if (!p) return;
+    S.toast('Preparing ZIP archive...');
     const safeProj = p.title.replace(/[^a-z0-9]+/gi, '_');
     const canSeeHidden = user.role !== 'customer';
     const docs = d.documents.filter((x) => x.projectId === p.id && x.kind === 'document' && (canSeeHidden || x.customerVisible));
@@ -65,54 +66,66 @@
     const logs = d.activities.filter((x) => x.projectId === p.id);
 
     const entries = [];
+    const fetchStorageBytes = async (storagePath) => {
+      try {
+        const { data, error } = await window.sb.storage.from('sanctions-files').createSignedUrl(storagePath, 120);
+        if (error || !data?.signedUrl) return null;
+        const resp = await fetch(data.signedUrl);
+        if (!resp.ok) return null;
+        return new Uint8Array(await resp.arrayBuffer());
+      } catch {
+        return null;
+      }
+    };
+
     if (mode === 'docs' || mode === 'all') {
-      docs.forEach((doc) => {
-        entries.push({
-          path: `${safeProj}/Documents/${doc.name}.txt`,
-          content: `Document: ${doc.name}\nType: ${doc.type}\nDescription: ${doc.description || ''}\nUploaded By: ${doc.uploadedBy}\nDate: ${doc.uploadDate} ${doc.uploadTime || ''}\nProject: ${p.title} (${p.id})`,
-        });
-      });
+      for (const doc of docs) {
+        const bytes = doc.storagePath ? await fetchStorageBytes(doc.storagePath) : null;
+        entries.push(bytes
+          ? { path: `${safeProj}/Documents/${doc.name}`, bytes }
+          : { path: `${safeProj}/Documents/${doc.name}.txt`, content: `Document: ${doc.name}\nType: ${doc.type}\nUploaded By: ${doc.uploadedBy}\nDate: ${doc.uploadDate}` });
+      }
     }
     if (mode === 'drws' || mode === 'all') {
-      drws.forEach((drw) => {
-        entries.push({
-          path: `${safeProj}/Drawings/${drw.name}.txt`,
-          content: `Drawing: ${drw.name}\nDrawing No: ${drw.drawingNumber || 'N/A'}\nRevision: ${drw.revision || 'Rev 1'}\nType: ${drw.type}\nDescription: ${drw.description || ''}\nUploaded By: ${drw.uploadedBy}\nDate: ${drw.uploadDate} ${drw.uploadTime || ''}`,
-        });
-      });
+      for (const drw of drws) {
+        const bytes = drw.storagePath ? await fetchStorageBytes(drw.storagePath) : null;
+        entries.push(bytes
+          ? { path: `${safeProj}/Drawings/${drw.name}`, bytes }
+          : { path: `${safeProj}/Drawings/${drw.name}.txt`, content: `Drawing: ${drw.name}\nNo: ${drw.drawingNumber}\nRevision: ${drw.revision}` });
+      }
     }
     if (mode === 'all') {
       visits.forEach((v, i) => {
         entries.push({
           path: `${safeProj}/Site_Visits/Site_Visit_${i + 1}_${v.date}.txt`,
-          content: `Site Visit #${i + 1}\nSubmitted By: ${v.submittedBy}\nDate: ${v.date} ${v.time}\nNotes: ${v.notes}\nFile: ${v.fileName || 'None'}`,
+          content: `Site Visit #${i + 1}\nSubmitted By: ${v.submittedBy}\nDate: ${v.date} ${v.time}\nNotes: ${v.notes}`,
         });
       });
       comms.forEach((q, i) => {
-        const msgs = (q.messages || []).map((m) => `[${m.time}] ${m.senderName} (${m.role}): ${m.text}`).join('\n');
         entries.push({
-          path: `${safeProj}/Communication_History/Thread_${i + 1}_${q.title.replace(/[^a-z0-9]+/gi, '_')}.txt`,
-          content: `Query: ${q.title}\nStatus: ${q.status}\nRaised By: ${q.raisedByName}\n\n${msgs}`,
+          path: `${safeProj}/Communication_History/Comm_${i + 1}.txt`,
+          content: `Subject: ${q.title}\nBy: ${q.raisedByName}\nDate: ${q.date}\nMessage: ${q.desc}`,
         });
       });
-      const historyReport = [
-        `SANCTIONS PROJECT — COMPLETE PROJECT HISTORY REPORT`,
-        `Project: ${p.title} (${p.id})`,
-        `Address: ${p.location}`,
-        `Current Status: ${p.status}`,
-        `Progress: ${p.progress}%`,
-        ``,
-        `--- STATUS CHANGE HISTORY ---`,
-        ...(p.statusHistory || []).map((h) => `${h.date} | ${h.status} | By ${h.by} | ${h.note || ''}`),
-        ``,
-        `--- ACTIVITY LOG ---`,
-        ...logs.map((l) => `${l.date || ''} ${l.time} | ${l.text}`),
-      ].join('\n');
-      entries.push({ path: `${safeProj}/Project_History_Report.txt`, content: historyReport });
+      entries.push({
+        path: `${safeProj}/Project_History_Report.txt`,
+        content: [
+          `SANCTIONS PROJECT — PROJECT HISTORY REPORT`,
+          `Project: ${p.title} (${p.id})`,
+          `Address: ${p.location}`,
+          `Status: ${p.status}`,
+          ``,
+          `--- STATUS HISTORY ---`,
+          ...(p.statusHistory || []).map((h) => `${h.date} | ${h.status} | ${h.by} | ${h.note || ''}`),
+          ``,
+          `--- ACTIVITY LOG ---`,
+          ...logs.map((l) => `${l.date} ${l.time} | ${l.text}`),
+        ].join('\n'),
+      });
     }
 
     if (!entries.length) {
-      entries.push({ path: `${safeProj}/README.txt`, content: `No files available in this selection for ${p.title}.` });
+      entries.push({ path: `${safeProj}/README.txt`, content: `No files available for ${p.title}.` });
     }
     const zipName = mode === 'docs' ? `${safeProj}_Documents.zip` : mode === 'drws' ? `${safeProj}_Drawings.zip` : `${safeProj}_Complete_Files.zip`;
     window.SanctionsZip.downloadZip(zipName, entries);
@@ -239,12 +252,13 @@
 
         <div class="kpi-grid-4">
           <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-val">${stats.totalProjects}</div><div class="kpi-label">Total Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Ongoing Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon" style="background:#fef3c7;color:#b45309;">${M.I('hold')}</div><div><div class="kpi-val">${stats.onHoldProjects}</div><div class="kpi-label">Projects On Hold</div></div></button>
-          <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Active Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('tasks')}</div><div><div class="kpi-val">${stats.completedProjects}</div><div class="kpi-label">Completed Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon" style="background:#fef3c7;color:#b45309;">${M.I('hold')}</div><div><div class="kpi-val">${stats.onHoldProjects}</div><div class="kpi-label">On Hold Projects</div></div></button>
           <button type="button" class="kpi-card" data-go="customers"><div class="kpi-icon">${M.I('customers')}</div><div><div class="kpi-val">${stats.totalCustomers}</div><div class="kpi-label">Total Customers</div></div></button>
+          <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
           <button type="button" class="kpi-card" data-go="approvals"><div class="kpi-icon">${M.I('approvals')}</div><div><div class="kpi-val">${stats.pendingApprovals}</div><div class="kpi-label">Pending Approvals</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon danger">${M.I('alert')}</div><div><div class="kpi-val">${stats.overdueTasks}</div><div class="kpi-label">Overdue Tasks</div></div></button>
+          <button type="button" class="kpi-card" data-go="documents"><div class="kpi-icon">${M.I('documents')}</div><div><div class="kpi-val">${stats.totalDocuments}</div><div class="kpi-label">Total Documents</div></div></button>
         </div>
 
         <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);">
@@ -882,25 +896,37 @@
     if (document.getElementById('appFilterSelect')) document.getElementById('appFilterSelect').onchange = (e) => { st.approvalFilter = e.target.value; render(); };
     document.querySelectorAll('[data-view-sub]').forEach((el) => { el.onclick = () => { st.selectedSubmissionId = el.dataset.viewSub; st.page = 'submissionDetail'; render(); }; });
 
-    const handleSubmissionDecision = (decision) => {
+    const handleSubmissionDecision = async (decision) => {
       const u = d.updateApprovals.find((x) => x.id === st.selectedSubmissionId);
       if (!u) return;
       const note = (document.getElementById('subReviewNote')?.value || '').trim();
       if ((decision === 'Rejected' || decision === 'Modification Requested') && !note) {
         return S.toast(`Please enter a ${decision === 'Rejected' ? 'rejection reason' : 'modification instruction'}.`);
       }
-      const nowStr = new Date().toLocaleString();
-      u.status = decision;
-      u.reviewerName = 'Administrator';
-      u.reviewedAt = nowStr;
-      u.adminRemarks = note || 'Approved by Administrator';
-      u.comments = u.comments || [];
-      if (note) u.comments.push({ by: 'Administrator', role: 'admin', text: note, time: nowStr });
-      u.history = u.history || [];
-      u.history.push({ action: decision, by: 'Administrator', time: nowStr });
-      S.notify(u.submittedByRole || 'employee', u.employeeId, `Submission ${decision}`, `${u.title}: ${u.adminRemarks}`);
-      S.log(`Submission "${u.title}" marked ${decision} by Administrator`, u.projectId);
-      S.persist(); S.toast(`Submission ${decision}!`); render();
+      try {
+        const { error } = await window.sb.from('task_submissions').update({
+          status: decision,
+          reviewer_id: st.userId,
+          reviewer_name: st.currentUser?.name || 'Administrator',
+          reviewed_at: new Date().toISOString(),
+          feedback: note || 'Approved by Administrator',
+        }).eq('id', u.id);
+        if (error) throw error;
+        await window.sb.from('task_reviews').insert({
+          submission_id: u.id,
+          reviewer_id: st.userId,
+          reviewer_name: st.currentUser?.name || 'Administrator',
+          decision,
+          comment: note || 'Approved',
+        });
+        await S.notify(u.submittedByRole || 'employee', u.submitterId, `Submission ${decision}`, `${u.title}: ${note || 'Approved'}`);
+        await S.logActivity(`Submission "${u.title}" marked ${decision}`, u.projectId);
+        await S.loadAllData();
+        S.toast(`Submission ${decision}!`);
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+      }
     };
     if (document.getElementById('subApproveBtn')) document.getElementById('subApproveBtn').onclick = () => handleSubmissionDecision('Approved');
     if (document.getElementById('subRejectBtn')) document.getElementById('subRejectBtn').onclick = () => handleSubmissionDecision('Rejected');
@@ -911,7 +937,7 @@
       document.querySelectorAll('.cp-emp-item').forEach((el) => { el.style.display = el.dataset.empLabel.includes(q) ? '' : 'none'; });
     };
 
-    if (document.getElementById('cpSubmitFullBtn')) document.getElementById('cpSubmitFullBtn').onclick = () => {
+    if (document.getElementById('cpSubmitFullBtn')) document.getElementById('cpSubmitFullBtn').onclick = async () => {
       if (st.submittingProject) return;
       const title = document.getElementById('cpFullName').value.trim();
       const addr = document.getElementById('cpAddress').value.trim();
@@ -922,107 +948,174 @@
       const cDetails = document.getElementById('cpClientDetails').value.trim();
       const val = Number(document.getElementById('cpVal').value || 0);
 
-      if (!title || !addr || !cName || !cPhone) return S.toast('Please fill Project Name, Address, Client Name and Mobile Number');
+      if (!title || !addr || !cName || !cPhone || !cEmail) return S.toast('Please fill Project Name, Address, Client Name, Email and Mobile Number');
       if (d.projects.some((p) => p.title.toLowerCase() === title.toLowerCase() && p.location.toLowerCase() === addr.toLowerCase())) {
         return S.toast('Duplicate project detected with same name and address.');
       }
 
+      const btn = document.getElementById('cpSubmitFullBtn');
       st.submittingProject = true;
-      let cust = d.users.find((u) => u.role === 'customer' && (u.phone === cPhone || (cEmail && u.email.toLowerCase() === cEmail.toLowerCase())));
-      if (!cust) {
-        const cid = `cust-${Date.now()}`;
-        cust = {
-          id: cid, customerCode: `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`,
-          name: cName, username: cEmail || cPhone, company: cDetails || cName, clientDetails: cDetails,
-          email: cEmail, phone: cPhone, address: addr, passwordHash: S.hashPwd('password123'),
-          role: 'customer', status: 'Active', setupToken: S.generateToken(),
-          photo: M.generateRelatedSectionPhoto({ id: cid, title: cName, section: 'Customers' }),
-        };
-        d.users.unshift(cust);
-      }
+      btn.disabled = true;
+      btn.textContent = 'Saving to Supabase...';
+      try {
+        let cust = d.users.find((u) => u.role === 'customer' && (u.phone === cPhone || u.email.toLowerCase() === cEmail.toLowerCase()));
+        let customerId = cust?.id;
+        if (!cust) {
+          const authRes = await S.callAdminUserApi({
+            action: 'create', email: cEmail, password: S.generatePassword(12),
+            name: cName, phone: cPhone, role: 'customer',
+          });
+          const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
+          const { data: newCust, error: cErr } = await window.sb.from('customers').insert({
+            profile_id: authRes.userId, customer_code: custCode, name: cName,
+            company: cDetails || cName, email: cEmail, phone: cPhone, address: addr, details: cDetails,
+          }).select().single();
+          if (cErr) throw cErr;
+          customerId = newCust.id;
+        }
 
-      const pid = `PRJ-2025-${String(d.projects.length + 1).padStart(3, '0')}`;
-      const empIds = Array.from(document.querySelectorAll('.cp-emp-chk:checked')).map((x) => x.value);
-      d.projects.unshift({
-        id: pid, title, description: scope || title, location: addr, assignedSite: addr, type: 'Residential',
-        createdDate: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10),
-        expectedCompletion: '2025-06-30', status: 'Pending', approvalStageIndex: 0, progress: 10, value: val,
-        drawingStatus: 'Pending', documentStatus: 'Pending', customerIds: [cust.id], employeeIds: empIds,
-        coverImg: S.BUILDING_IMG(title, addr, pid),
-        statusHistory: [{ status: 'Pending', by: 'Administrator', date: new Date().toLocaleString(), note: 'Project created' }],
-      });
-      empIds.forEach((eid) => S.notify('employee', eid, 'New Project Assigned', `You were assigned to ${title}.`));
-      S.notify('customer', cust.id, 'New Project Created', `${title} is now visible in your portal.`);
-      S.log(`Created project ${title} (${pid})`, pid);
-      st.submittingProject = false;
-      S.persist(); S.toast(`Project ${pid} created!`); st.page = 'projects'; render();
+        const pid = `PRJ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+        const { error: pErr } = await window.sb.from('projects').insert({
+          id: pid, title, address: addr, description: scope || title, scope,
+          project_type: 'Residential', value: val, status: 'Pending',
+          approval_stage_index: 0, progress: 0, start_date: new Date().toISOString().slice(0, 10),
+          created_by: st.userId,
+        });
+        if (pErr) throw pErr;
+
+        await window.sb.from('project_customers').insert({ project_id: pid, customer_id: customerId });
+        const empIds = Array.from(document.querySelectorAll('.cp-emp-chk:checked')).map((x) => x.value);
+        if (empIds.length) {
+          await window.sb.from('project_assignments').insert(empIds.map((eid) => ({ project_id: pid, employee_id: eid })));
+        }
+        await window.sb.from('project_history').insert({ project_id: pid, status: 'Pending', changed_by: st.currentUser?.name || 'Admin', note: 'Project created' });
+        await S.logActivity(`Created project ${title} (${pid})`, pid);
+        await S.loadAllData();
+        S.toast(`Project ${pid} saved in Supabase!`);
+        st.page = 'projects';
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false;
+        btn.textContent = 'Create Project';
+      } finally {
+        st.submittingProject = false;
+      }
+    };
+
+    const persistProjectStatus = async (p, newStatus, note) => {
+      try {
+        const { error } = await window.sb.from('projects').update({ status: newStatus, progress: newStatus === 'Completed' ? 100 : p.progress }).eq('id', p.id);
+        if (error) throw error;
+        await window.sb.from('project_history').insert({ project_id: p.id, status: newStatus, changed_by: st.currentUser?.name || 'Admin', note });
+        await S.logActivity(`Updated ${p.title} status to ${newStatus}`, p.id);
+        await S.loadAllData();
+        S.toast(`Status updated to ${newStatus}`);
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+      }
     };
 
     if (document.getElementById('wsStatusSelect')) document.getElementById('wsStatusSelect').onchange = (e) => {
       const p = d.projects.find((x) => x.id === st.selectedProjectId);
-      if (p) { updateProjectStatus(p, e.target.value, 'Administrator'); S.toast(`Status updated to ${e.target.value}`); render(); }
+      if (p) persistProjectStatus(p, e.target.value, `Status changed to ${e.target.value}`);
     };
     if (document.getElementById('holdProjBtn')) document.getElementById('holdProjBtn').onclick = () => {
       const p = d.projects.find((x) => x.id === st.selectedProjectId);
-      if (p) { updateProjectStatus(p, 'On Hold', 'Administrator', 'Put On Hold by Admin'); S.toast(`${p.title} is now On Hold`); render(); }
+      if (p) persistProjectStatus(p, 'On Hold', 'Put On Hold by Admin');
     };
     if (document.getElementById('resumeProjBtn')) document.getElementById('resumeProjBtn').onclick = () => {
       const p = d.projects.find((x) => x.id === st.selectedProjectId);
-      if (p) { updateProjectStatus(p, 'Ongoing', 'Administrator', 'Resumed by Admin'); S.toast(`${p.title} resumed to Ongoing`); render(); }
+      if (p) persistProjectStatus(p, 'Ongoing', 'Resumed by Admin');
     };
 
     document.querySelectorAll('[data-open-cust-page]').forEach((el) => { el.onclick = () => { st.selectedCustomerId = el.dataset.openCustPage; st.waRecipientPhone = ''; st.page = 'customerDetail'; render(); }; });
     document.querySelectorAll('[data-open-emp-page]').forEach((el) => { el.onclick = () => { st.selectedEmployeeId = el.dataset.openEmpPage; st.waRecipientPhone = ''; st.page = 'employeeDetail'; render(); }; });
 
-    if (document.getElementById('acSaveBtn')) document.getElementById('acSaveBtn').onclick = () => {
+    if (document.getElementById('acSaveBtn')) document.getElementById('acSaveBtn').onclick = async () => {
       const name = document.getElementById('acName').value.trim();
       const phone = document.getElementById('acPhone').value.trim();
       const email = document.getElementById('acEmail').value.trim();
-      if (!name || !phone) return S.toast('Enter customer name and mobile number');
-      const cid = `cust-${Date.now()}`;
-      d.users.unshift({
-        id: cid, customerCode: `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`,
-        name, username: email || phone, company: document.getElementById('acCompany').value.trim() || name,
-        email, phone, address: document.getElementById('acAddr').value.trim(),
-        passwordHash: S.hashPwd(S.generatePassword(10)), role: 'customer', status: 'Active', setupToken: S.generateToken(),
-        photo: M.generateRelatedSectionPhoto({ id: cid, title: name, section: 'Customers' }),
-      });
-      st.selectedCustomerId = cid; st.waRecipientPhone = phone; S.persist(); S.toast('Customer created!'); st.page = 'customerDetail'; render();
+      if (!name || !phone || !email) return S.toast('Enter customer name, email and mobile number');
+      const btn = document.getElementById('acSaveBtn');
+      btn.disabled = true; btn.textContent = 'Creating Customer...';
+      try {
+        const authRes = await S.callAdminUserApi({
+          action: 'create', email, password: S.generatePassword(12), name, phone, role: 'customer',
+        });
+        const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
+        const { data: newCust, error } = await window.sb.from('customers').insert({
+          profile_id: authRes.userId, customer_code: custCode, name,
+          company: document.getElementById('acCompany').value.trim() || name,
+          email, phone, address: document.getElementById('acAddr').value.trim(),
+        }).select().single();
+        if (error) throw error;
+        await S.loadAllData();
+        st.selectedCustomerId = newCust.id;
+        st.waRecipientPhone = phone;
+        st.lastSetupLink = authRes.setupLink;
+        S.toast('Customer created in Supabase!');
+        st.page = 'customerDetail';
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Create Customer & Open Credentials';
+      }
     };
 
-    if (document.getElementById('aeSaveBtn')) document.getElementById('aeSaveBtn').onclick = () => {
+    if (document.getElementById('aeSaveBtn')) document.getElementById('aeSaveBtn').onclick = async () => {
       const name = document.getElementById('aeName').value.trim();
       const phone = document.getElementById('aePhone').value.trim();
       const email = document.getElementById('aeEmail').value.trim();
-      if (!name || !phone || !email) return S.toast('Enter employee name, email and mobile');
+      const pwd = document.getElementById('aePwd').value.trim();
+      if (!name || !phone || !email || pwd.length < 6) return S.toast('Enter employee name, email, mobile and password (min 6 chars)');
       const rInfo = S.EMPLOYEE_ROLES.find((x) => x.role === document.getElementById('aeRole').value);
-      const eid = `emp-${Date.now()}`;
-      d.users.unshift({
-        id: eid, empCode: document.getElementById('aeCode').value.trim(), name, username: email,
-        designation: rInfo?.role || 'Staff', empRole: rInfo?.role || 'Staff', responsibility: rInfo?.resp || '',
-        workMode: document.getElementById('aeMode').value, email, phone,
-        passwordHash: S.hashPwd(document.getElementById('aePwd').value || S.generatePassword(10)),
-        role: 'employee', status: document.getElementById('aeStatus').value, setupToken: S.generateToken(),
-        photo: M.generateRelatedSectionPhoto({ id: eid, title: name, section: 'Employees' }),
-      });
-      st.selectedEmployeeId = eid; st.waRecipientPhone = phone; S.persist(); S.toast('Employee created!'); st.page = 'employeeDetail'; render();
+      const workMode = document.getElementById('aeMode').value;
+      const btn = document.getElementById('aeSaveBtn');
+      btn.disabled = true; btn.textContent = 'Creating Employee...';
+      try {
+        const authRes = await S.callAdminUserApi({
+          action: 'create', email, password: pwd, name, phone, role: 'employee', workMode,
+        });
+        const { data: newEmp, error } = await window.sb.from('employees').insert({
+          profile_id: authRes.userId, emp_code: document.getElementById('aeCode').value.trim(),
+          name, email, phone, designation: rInfo?.role || 'Staff', role_title: rInfo?.role || 'Staff',
+          work_mode: workMode, status: document.getElementById('aeStatus').value,
+        }).select().single();
+        if (error) throw error;
+        await S.loadAllData();
+        st.selectedEmployeeId = newEmp.id;
+        st.waRecipientPhone = phone;
+        st.lastSetupLink = authRes.setupLink;
+        S.toast('Employee created in Supabase!');
+        st.page = 'employeeDetail';
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Create Employee & Open Credentials';
+      }
     };
 
     const targetUser = st.page === 'customerDetail' ? d.users.find((u) => u.id === st.selectedCustomerId) : st.page === 'employeeDetail' ? d.users.find((u) => u.id === st.selectedEmployeeId) : null;
     if (targetUser) {
       if (document.getElementById('credGenBtn')) document.getElementById('credGenBtn').onclick = () => { document.getElementById('credPwdInp').value = S.generatePassword(10); };
-      if (document.getElementById('credSetBtn')) document.getElementById('credSetBtn').onclick = () => {
+      if (document.getElementById('credSetBtn')) document.getElementById('credSetBtn').onclick = async () => {
         const pw = document.getElementById('credPwdInp').value.trim();
         if (pw.length < 6) return S.toast('Password must be at least 6 characters');
-        targetUser.passwordHash = S.hashPwd(pw);
-        S.persist(); S.toast(`Secure password hash saved for ${targetUser.name}!`);
+        try {
+          await S.callAdminUserApi({ action: 'reset_password', userId: targetUser.profileId, newPassword: pw });
+          S.toast(`Password updated in Supabase Auth for ${targetUser.name}!`);
+        } catch (err) {
+          S.toast(`Error: ${err.message}`);
+        }
       };
       if (document.getElementById('waRecipInp')) document.getElementById('waRecipInp').oninput = (e) => { st.waRecipientPhone = e.target.value; };
       if (document.getElementById('shareWaBtn')) document.getElementById('shareWaBtn').onclick = () => {
         const rawPhone = (document.getElementById('waRecipInp').value || targetUser.phone || '').replace(/\D/g, '');
         if (!rawPhone) return S.toast('Enter a valid WhatsApp recipient number');
         const waPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-        const msg = encodeURIComponent(S.buildWhatsAppMessage(targetUser));
+        const msg = encodeURIComponent(S.buildWhatsAppMessage(targetUser, st.lastSetupLink));
         window.open(`https://wa.me/${waPhone}?text=${msg}`, '_blank');
       };
     }

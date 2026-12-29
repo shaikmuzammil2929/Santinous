@@ -1,34 +1,5 @@
 (function () {
-  const STORAGE_KEY = 'sanctions_project_v5';
   const M = window.SanctionsMedia;
-
-  function hashPwd(raw) {
-    const str = `sanctions_project_salt_2025::${String(raw || '')}`;
-    let h1 = 0x811c9dc5;
-    let h2 = 0x9e3779b9;
-    for (let i = 0; i < str.length; i++) {
-      const c = str.charCodeAt(i);
-      h1 ^= c;
-      h1 = Math.imul(h1, 0x01000193) >>> 0;
-      h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
-    }
-    return `sha256$${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
-  }
-
-  function verifyPwd(raw, storedHash) {
-    return hashPwd(raw) === storedHash;
-  }
-
-  function generatePassword(len = 10) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
-    let out = '';
-    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
-    return out;
-  }
-
-  function generateToken() {
-    return 'stp_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  }
 
   const LOGO_SVG = (size = 28) => `
     <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
@@ -38,12 +9,8 @@
       <path d="M6 54H58" stroke="#86efac" stroke-width="3.2" stroke-linecap="round"/>
     </svg>`;
 
-  const BUILDING_IMG = (label = 'Residential', loc = 'Andhra Pradesh', id = 'proj') =>
+  const BUILDING_IMG = (label = 'Project', loc = '', id = 'proj') =>
     M.generateRelatedSectionPhoto({ id, title: label, location: loc, section: 'All Projects' });
-
-  const SITE_PHOTO = M.generateRelatedSectionPhoto({
-    id: 'sv-default', title: 'Site Inspection & Verification', location: 'Guntur, AP', section: 'Site Visits',
-  });
 
   const COMMON_STATUSES = ['Pending', 'Ongoing', 'On Hold', 'Completed'];
 
@@ -69,200 +36,50 @@
     { role: 'Accountant', resp: 'Payment records' },
   ];
 
-  function createSeed() {
-    const defaultHash = hashPwd('password123');
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-
-    const customers = [
-      { id: 'cust-1', customerCode: 'CUST-101', name: 'Ravi Kumar', username: 'ravi@client.com', company: 'Ravi Constructions', clientDetails: 'Primary owner for Brodipet residential plot', email: 'ravi@client.com', phone: '9876543210', address: 'Brodipet, Guntur, Andhra Pradesh', passwordHash: defaultHash, role: 'customer', status: 'Active', setupToken: generateToken() },
-      { id: 'cust-2', customerCode: 'CUST-102', name: 'Suresh Reddy', username: 'suresh@apex.com', company: 'Apex Commercials', clientDetails: 'Commercial complex developer', email: 'suresh@apex.com', phone: '9876543211', address: 'Benz Circle, Vijayawada', passwordHash: defaultHash, role: 'customer', status: 'Active', setupToken: generateToken() },
-      { id: 'cust-3', customerCode: 'CUST-103', name: 'Lakshmi Narayana', username: 'lakshmi@srisai.in', company: 'Sri Sai Residency', clientDetails: 'Apartment project managing partner', email: 'lakshmi@srisai.in', phone: '9876543212', address: 'Gachibowli, Hyderabad', passwordHash: defaultHash, role: 'customer', status: 'Active', setupToken: generateToken() },
-      { id: 'cust-4', customerCode: 'CUST-104', name: 'Ramesh Babu', username: 'ramesh@greenhomes.in', company: 'Green Homes', clientDetails: 'Villa layout client', email: 'ramesh@greenhomes.in', phone: '9876543213', address: 'Tenali, AP', passwordHash: defaultHash, role: 'customer', status: 'Active', setupToken: generateToken() },
-    ];
-
-    const employees = [
-      { id: 'emp-1', empCode: 'EMP-101', name: 'Arjun', username: 'arjun@sanctionsproject.in', designation: 'Site Engineer', empRole: 'Site Engineer', responsibility: 'Site verification & inspection', workMode: 'Work From Office', email: 'arjun@sanctionsproject.in', phone: '9845001010', passwordHash: defaultHash, role: 'employee', status: 'Active', setupToken: generateToken() },
-      { id: 'emp-2', empCode: 'EMP-102', name: 'Priya Sharma', username: 'priya@sanctionsproject.in', designation: 'Project Architect', empRole: 'Architect', responsibility: 'Architectural designs', workMode: 'Work From Home', email: 'priya@sanctionsproject.in', phone: '9845001011', passwordHash: defaultHash, role: 'employee', status: 'Active', setupToken: generateToken() },
-      { id: 'emp-3', empCode: 'EMP-103', name: 'Karthik Rao', username: 'karthik@sanctionsproject.in', designation: 'Project Manager', empRole: 'Project Manager', responsibility: 'Project coordination', workMode: 'Work From Office', email: 'karthik@sanctionsproject.in', phone: '9845001012', passwordHash: defaultHash, role: 'employee', status: 'Active', setupToken: generateToken() },
-      { id: 'emp-4', empCode: 'EMP-104', name: 'Girish', username: 'girish@sanctionsproject.in', designation: 'Civil Engineer', empRole: 'Civil Engineer', responsibility: 'Structural analysis', workMode: 'Work From Office', email: 'girish@sanctionsproject.in', phone: '9845001013', passwordHash: defaultHash, role: 'employee', status: 'Active', setupToken: generateToken() },
-    ];
-
-    const projects = [
-      {
-        id: 'PRJ-2025-001', title: 'Residential Building Approval', description: 'G+2 residential building plan & municipal approval',
-        location: 'Plot 14, Brodipet, Guntur, Andhra Pradesh', assignedSite: 'Plot 14, Brodipet, Guntur', type: 'Residential',
-        createdDate: todayIso, startDate: '2025-01-02', expectedCompletion: '2025-02-28', status: 'Ongoing',
-        approvalStageIndex: 6, progress: 75, value: 850000, drawingStatus: 'Submitted & Revised', documentStatus: 'Verified',
-        customerIds: ['cust-1'], employeeIds: ['emp-1', 'emp-2', 'emp-3'],
-        coverImg: BUILDING_IMG('Residential Building Approval', 'Guntur, Andhra Pradesh', 'PRJ-2025-001'),
-        statusHistory: [
-          { status: 'Pending', by: 'Administrator', date: '2025-01-02 09:30 AM', note: 'Project created' },
-          { status: 'Ongoing', by: 'Administrator', date: '2025-01-03 10:15 AM', note: 'Site inspection & drawings started' },
-        ],
-      },
-      {
-        id: 'PRJ-2025-002', title: 'Commercial Building Design', description: '4-floor commercial complex design & structural plan',
-        location: 'MG Road, Vijayawada, AP', assignedSite: 'MG Road, Vijayawada', type: 'Commercial',
-        createdDate: yestIso, startDate: '2025-01-05', expectedCompletion: '2025-03-20', status: 'Pending',
-        approvalStageIndex: 3, progress: 45, value: 950000, drawingStatus: 'Under Review', documentStatus: 'Pending Verification',
-        customerIds: ['cust-2'], employeeIds: ['emp-1', 'emp-2'],
-        coverImg: BUILDING_IMG('Commercial Building Design', 'Vijayawada, AP', 'PRJ-2025-002'),
-        statusHistory: [{ status: 'Pending', by: 'Administrator', date: '2025-01-05 11:00 AM', note: 'Awaiting initial authority check' }],
-      },
-      {
-        id: 'PRJ-2025-003', title: 'Apartment Plan Approval', description: 'Multi-block residential apartment municipal sanction',
-        location: 'Gachibowli Sector 2, Hyderabad, TS', assignedSite: 'Gachibowli Sector 2, Hyderabad', type: 'Apartment',
-        createdDate: '2025-01-15', startDate: '2024-11-15', expectedCompletion: '2025-02-05', status: 'Ongoing',
-        approvalStageIndex: 7, progress: 90, value: 650000, drawingStatus: 'Approved', documentStatus: 'Approved',
-        customerIds: ['cust-1', 'cust-3'], employeeIds: ['emp-1', 'emp-2', 'emp-3', 'emp-4'],
-        coverImg: BUILDING_IMG('Apartment Plan Approval', 'Hyderabad, TS', 'PRJ-2025-003'),
-        statusHistory: [{ status: 'Ongoing', by: 'Administrator', date: '2025-01-15 02:00 PM', note: 'Municipal sanction in progress' }],
-      },
-      {
-        id: 'PRJ-2025-004', title: 'Villa Layout Sanction', description: 'Duplex villa municipal layout approval',
-        location: 'Ward 8, Tenali, AP', assignedSite: 'Ward 8, Tenali', type: 'Residential',
-        createdDate: '2024-12-10', startDate: '2024-12-10', expectedCompletion: '2025-01-25', status: 'On Hold',
-        approvalStageIndex: 4, progress: 50, value: 320000, drawingStatus: 'Query Raised', documentStatus: 'On Hold',
-        customerIds: ['cust-4'], employeeIds: ['emp-1', 'emp-4'],
-        coverImg: BUILDING_IMG('Villa Layout Sanction', 'Tenali, AP', 'PRJ-2025-004'),
-        statusHistory: [{ status: 'On Hold', by: 'Administrator', date: '2025-01-12 04:00 PM', note: 'Client requested setback revision' }],
-      },
-      {
-        id: 'PRJ-2024-010', title: 'Office Interior Works', description: 'Completed corporate office sanction & handover',
-        location: 'Madhapur, Hyderabad, TS', assignedSite: 'Madhapur, Hyderabad', type: 'Commercial',
-        createdDate: '2024-09-01', startDate: '2024-09-01', expectedCompletion: '2024-12-20', status: 'Completed',
-        approvalStageIndex: 8, progress: 100, value: 480000, drawingStatus: 'Approved', documentStatus: 'Approved',
-        customerIds: ['cust-3'], employeeIds: ['emp-1', 'emp-2'],
-        coverImg: BUILDING_IMG('Office Interior Works', 'Hyderabad, TS', 'PRJ-2024-010'),
-        statusHistory: [{ status: 'Completed', by: 'Administrator', date: '2024-12-20 05:30 PM', note: 'Final handover completed' }],
-      },
-    ];
-
-    const tasks = [
-      { id: 't-1', title: 'Site verification report', projectId: 'PRJ-2025-001', employeeId: 'emp-1', dueDate: '2025-02-20', status: 'Ongoing', priority: 'High' },
-      { id: 't-2', title: 'Revise commercial floor plan', projectId: 'PRJ-2025-002', employeeId: 'emp-2', dueDate: '2025-01-15', status: 'Overdue', priority: 'Urgent' },
-    ];
-
-    const updateApprovals = [
-      {
-        id: 'upd-1', projectId: 'PRJ-2025-001', submissionType: 'Document',
-        title: 'Site Verification & Municipal Receipt',
-        submittedByRole: 'employee', submittedBy: 'Arjun', employeeId: 'emp-1',
-        date: todayIso, time: '10:30 AM',
-        remarks: 'Site verification completed. Measurements match approved plan.',
-        attachedFiles: ['Site_Visit_Measurements_01.pdf', 'Municipal_Receipt.pdf'],
-        photo: SITE_PHOTO, status: 'Pending',
-        reviewerName: '', reviewedAt: '', adminRemarks: '',
-        comments: [{ by: 'Arjun', role: 'employee', text: 'Uploaded site measurements and receipt for review.', time: `${todayIso} 10:30 AM` }],
-        history: [{ action: 'Submitted', by: 'Arjun', time: `${todayIso} 10:30 AM` }],
-      },
-      {
-        id: 'upd-2', projectId: 'PRJ-2025-002', submissionType: 'Drawing',
-        title: 'Commercial Floor Plan Revision (DRW-E-301)',
-        submittedByRole: 'employee', submittedBy: 'Priya Sharma', employeeId: 'emp-2',
-        date: yestIso, time: '03:15 PM',
-        remarks: 'Revised commercial floor plan setbacks and fire exit.',
-        attachedFiles: ['Commercial_Elevation_3D.png'],
-        photo: SITE_PHOTO, status: 'Modification Requested',
-        reviewerName: 'Administrator', reviewedAt: `${yestIso} 05:00 PM`,
-        adminRemarks: 'Please add 1.5m staircase width dimension on Ground Floor sheet.',
-        comments: [
-          { by: 'Priya Sharma', role: 'employee', text: 'Submitted revised elevation and floor plan.', time: `${yestIso} 03:15 PM` },
-          { by: 'Administrator', role: 'admin', text: 'Please add 1.5m staircase width dimension on Ground Floor sheet.', time: `${yestIso} 05:00 PM` },
-        ],
-        history: [
-          { action: 'Submitted', by: 'Priya Sharma', time: `${yestIso} 03:15 PM` },
-          { action: 'Modification Requested', by: 'Administrator', time: `${yestIso} 05:00 PM` },
-        ],
-      },
-    ];
-
-    const documents = [
-      { id: 'doc-1', projectId: 'PRJ-2025-001', customerId: 'cust-1', kind: 'document', name: 'Sale_Deed_Verified.pdf', type: 'Property Document', description: 'Verified registered sale deed copy', uploadedBy: 'Ravi Kumar', uploadDate: todayIso, uploadTime: '10:15 AM', customerVisible: true },
-      { id: 'doc-2', projectId: 'PRJ-2025-001', customerId: 'cust-1', kind: 'document', name: 'Municipal_Receipt.pdf', type: 'Approval Receipt', description: 'Municipal application fee receipt', uploadedBy: 'Administrator', uploadDate: yestIso, uploadTime: '04:20 PM', customerVisible: true },
-      { id: 'drw-1', projectId: 'PRJ-2025-001', customerId: 'cust-1', kind: 'drawing', name: 'Residential_Floor_Plan_v2.pdf', drawingNumber: 'DRW-A-101', revision: 'Rev 2', type: 'Architectural Drawing', description: 'G+2 floor plan with updated setbacks', uploadedBy: 'Priya Sharma', uploadDate: todayIso, uploadTime: '11:30 AM', customerVisible: true },
-      { id: 'drw-2', projectId: 'PRJ-2025-001', customerId: 'cust-1', kind: 'drawing', name: 'Structural_GFC_Sheet.pdf', drawingNumber: 'DRW-S-204', revision: 'Rev 1', type: 'GFC Drawing', description: 'Column and footing reinforcement schedule', uploadedBy: 'Girish', uploadDate: yestIso, uploadTime: '02:45 PM', customerVisible: true },
-      { id: 'doc-3', projectId: 'PRJ-2025-002', customerId: 'cust-2', kind: 'document', name: 'Commercial_Fire_NOC_App.pdf', type: 'Government Document', description: 'Fire NOC submission dossier', uploadedBy: 'Karthik Rao', uploadDate: yestIso, uploadTime: '01:10 PM', customerVisible: true },
-      { id: 'drw-3', projectId: 'PRJ-2025-002', customerId: 'cust-2', kind: 'drawing', name: 'Commercial_Elevation_3D.png', drawingNumber: 'DRW-E-301', revision: 'Rev 1', type: '3D View', description: 'Front glass facade 3D elevation', uploadedBy: 'Priya Sharma', uploadDate: yestIso, uploadTime: '03:00 PM', customerVisible: true },
-      { id: 'doc-4', projectId: 'PRJ-2025-003', customerId: 'cust-3', kind: 'document', name: 'Apartment_Sanction_Order.pdf', type: 'Approval Certificate', description: 'Sanction order from municipal authority', uploadedBy: 'Administrator', uploadDate: '2025-01-20', uploadTime: '05:00 PM', customerVisible: true },
-      { id: 'drw-4', projectId: 'PRJ-2025-003', customerId: 'cust-3', kind: 'drawing', name: 'Apartment_Typical_Floor.pdf', drawingNumber: 'DRW-A-402', revision: 'Rev 3', type: 'Building Plan', description: 'Typical 3BHK floor plan layout', uploadedBy: 'Priya Sharma', uploadDate: '2025-01-19', uploadTime: '12:05 PM', customerVisible: true },
-    ];
-
-    const siteVisits = [
-      { id: 'sv-1', projectId: 'PRJ-2025-001', submittedBy: 'Arjun', date: todayIso, time: '09:45 AM', notes: 'Plot boundaries and 30ft road width verified against sale deed.', photo: SITE_PHOTO, fileName: 'Site_Visit_Measurements_01.pdf' },
-      { id: 'sv-2', projectId: 'PRJ-2025-002', submittedBy: 'Arjun', date: yestIso, time: '04:10 PM', notes: 'Soil bearing check and neighboring setback survey completed.', photo: SITE_PHOTO, fileName: 'Commercial_Site_Survey.pdf' },
-    ];
-
-    const payments = [
-      { id: 'pay-1', projectId: 'PRJ-2025-001', customerId: 'cust-1', type: 'Installment 1', amount: 250000, date: '2025-01-02', method: 'Bank Transfer / NEFT', ref: 'TXN-884120', invoiceNo: 'INV-2025-001', status: 'Paid' },
-      { id: 'pay-2', projectId: 'PRJ-2025-001', customerId: 'cust-1', type: 'Installment 2', amount: 300000, date: '2025-01-20', method: 'UPI', ref: 'TXN-884599', invoiceNo: 'INV-2025-002', status: 'Paid' },
-      { id: 'pay-3', projectId: 'PRJ-2025-002', customerId: 'cust-2', type: 'Initial Milestone', amount: 610000, date: '2025-01-05', method: 'RTGS', ref: 'TXN-884211', invoiceNo: 'INV-2025-003', status: 'Paid' },
-      { id: 'pay-4', projectId: 'PRJ-2025-003', customerId: 'cust-3', type: 'Approval Milestone', amount: 520000, date: '2025-01-12', method: 'Bank Transfer', ref: 'TXN-884390', invoiceNo: 'INV-2025-004', status: 'Paid' },
-      { id: 'pay-5', projectId: 'PRJ-2025-004', customerId: 'cust-4', type: 'Initial Payment', amount: 120000, date: '2024-12-10', method: 'UPI', ref: 'TXN-883901', invoiceNo: 'INV-2024-098', status: 'Paid' },
-      { id: 'pay-6', projectId: 'PRJ-2024-010', customerId: 'cust-3', type: 'Final Settlement', amount: 480000, date: '2024-12-20', method: 'NEFT', ref: 'TXN-883955', invoiceNo: 'INV-2024-105', status: 'Paid' },
-    ];
-
-    const meetings = [
-      { id: 'mtg-1', title: 'Project Review – Residential Building', projectId: 'PRJ-2025-001', customerId: 'cust-1', employeeIds: ['emp-1', 'emp-2', 'emp-3'], date: '2025-02-28', startTime: '04:00 PM', endTime: '05:00 PM', mode: 'Online (Zoom/Meet)', locationOrLink: 'https://meet.google.com/sanctions-rev', desc: 'Discuss project progress, approvals and next steps.', status: 'Upcoming' },
-      { id: 'mtg-2', title: 'Design Approval Meeting', projectId: 'PRJ-2025-002', customerId: 'cust-2', employeeIds: ['emp-2', 'emp-3'], date: '2025-03-03', startTime: '11:00 AM', endTime: '12:00 PM', mode: 'Online (Zoom/Meet)', locationOrLink: 'https://meet.google.com/sanctions-des', desc: 'Review commercial elevation and setback comments.', status: 'Upcoming' },
-    ];
-
-    const attendance = [
-      { id: 'att-1', employeeId: 'emp-2', date: todayIso, checkIn: '09:15 AM', checkOut: '', workingHours: 'In Progress', workMode: 'Work From Home', status: 'Present' },
-      { id: 'att-2', employeeId: 'emp-3', date: todayIso, checkIn: '09:05 AM', checkOut: '', workingHours: 'In Progress', workMode: 'Work From Office', status: 'Present' },
-    ];
-
-    const queries = [
-      {
-        id: 'q-1', projectId: 'PRJ-2025-001', customerId: 'cust-1', raisedById: 'cust-1', raisedByName: 'Ravi Kumar',
-        title: 'Front setback clarification', desc: 'Please confirm if 5ft front setback meets municipal norm.', attachment: 'Setback_Ref.pdf',
-        date: todayIso, status: 'Open', unreadByAdmin: true, unreadByUser: false,
-        messages: [
-          { id: 'm-1', senderId: 'cust-1', senderName: 'Ravi Kumar', role: 'customer', text: 'Please confirm if 5ft front setback meets municipal norm for our 30ft road.', time: '12 Jan, 03:00 PM' },
-          { id: 'm-2', senderId: 'admin-1', senderName: 'Administrator', role: 'admin', text: 'Checked with our Site Engineer. 5ft setback is compliant; revised drawing uploaded.', time: '12 Jan, 04:15 PM' },
-        ],
-      },
-    ];
-
-    const notifications = [
-      { id: 'n1', targetRole: 'admin', targetUserId: null, title: 'New Query Raised', message: 'Ravi Kumar raised a query on Residential Building Approval.', time: '10m ago', read: false },
-      { id: 'n2', targetRole: 'employee', targetUserId: 'emp-1', title: 'Meeting Scheduled', message: 'Project Review – Residential Building on 2025-02-28 at 04:00 PM.', time: '1h ago', read: false },
-      { id: 'n3', targetRole: 'customer', targetUserId: 'cust-1', title: 'Drawing Revised', message: 'Residential_Floor_Plan_v2.pdf is ready for review.', time: '2h ago', read: false },
-    ];
-
-    const activities = [
-      { id: 'a1', projectId: 'PRJ-2025-001', text: 'Drawing DRW-A-101 (Rev 2) uploaded by Priya Sharma', date: todayIso, time: '11:30 AM' },
-      { id: 'a2', projectId: 'PRJ-2025-001', text: 'Site Visit report submitted by Arjun', date: todayIso, time: '09:45 AM' },
-      { id: 'a3', projectId: 'PRJ-2025-002', text: 'Commercial_Fire_NOC_App.pdf uploaded by Karthik Rao', date: yestIso, time: '01:10 PM' },
-    ];
-
+  function emptyData() {
     return {
-      users: [
-        { id: 'admin-1', name: 'Administrator', username: 'admin@sanctionsproject.in', email: 'admin@sanctionsproject.in', phone: '9900000001', passwordHash: defaultHash, role: 'admin', status: 'Active' },
-        ...customers,
-        ...employees,
-      ],
-      projects, tasks, updateApprovals, documents, siteVisits, payments, meetings, attendance, queries, notifications, activities,
+      users: [],
+      projects: [],
+      tasks: [],
+      updateApprovals: [],
+      documents: [],
+      siteVisits: [],
+      payments: [],
+      meetings: [],
+      attendance: [],
+      queries: [],
+      notifications: [],
+      activities: [],
     };
   }
 
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+  function generatePassword(len = 10) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
+    let out = '';
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
 
   window.SanctionsStore = {
-    STORAGE_KEY, LOGO_SVG, BUILDING_IMG, SITE_PHOTO, COMMON_STATUSES, APPROVAL_STAGES, EMPLOYEE_ROLES,
-    hashPwd, verifyPwd, generatePassword, generateToken,
+    LOGO_SVG,
+    BUILDING_IMG,
+    COMMON_STATUSES,
+    APPROVAL_STAGES,
+    EMPLOYEE_ROLES,
+    generatePassword,
     state: {
-      data: saved?.data || createSeed(),
-      userId: saved?.userId || null,
+      data: emptyData(),
+      userId: null,
+      currentUser: null,
+      loading: false,
+      dbError: null,
       loginRole: 'admin',
       showPwd: false,
       loginError: null,
       page: 'dashboard',
-      selectedProjectId: 'PRJ-2025-001',
-      selectedCustomerId: 'cust-1',
-      selectedEmployeeId: 'emp-1',
+      selectedProjectId: null,
+      selectedCustomerId: null,
+      selectedEmployeeId: null,
       waRecipientPhone: '',
       allProjectsFilter: 'All',
       projectSearch: '',
@@ -273,40 +90,341 @@
       docStatusFilter: 'All',
       approvalSearch: '',
       approvalFilter: 'All',
-      selectedSubmissionId: 'upd-1',
+      selectedSubmissionId: null,
       attDateFilter: '',
       attEmpFilter: 'All',
       attModeFilter: 'All',
-      selectedQueryId: 'q-1',
+      selectedQueryId: null,
       meetingFilter: 'All',
       drawerOpen: false,
       notifOpen: false,
       modal: null,
       submittingProject: false,
     },
-    persist() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ data: this.state.data, userId: this.state.userId })); } catch {}
+
+    async loadAllData() {
+      const sb = window.sb;
+      if (!sb) throw new Error('Supabase client is not initialized.');
+      this.state.loading = true;
+      this.state.dbError = null;
+      try {
+        const [
+          profRes, empRes, custRes, projRes, assignRes, pCustRes,
+          docRes, subRes, svRes, commRes, mtgRes, attRes, payRes, notifRes, actRes, histRes,
+        ] = await Promise.all([
+          sb.from('profiles').select('*'),
+          sb.from('employees').select('*').order('created_at', { ascending: false }),
+          sb.from('customers').select('*').order('created_at', { ascending: false }),
+          sb.from('projects').select('*').order('created_at', { ascending: false }),
+          sb.from('project_assignments').select('*'),
+          sb.from('project_customers').select('*'),
+          sb.from('documents').select('*').order('created_at', { ascending: false }),
+          sb.from('task_submissions').select('*').order('created_at', { ascending: false }),
+          sb.from('site_visits').select('*').order('created_at', { ascending: false }),
+          sb.from('communications').select('*').order('created_at', { ascending: true }),
+          sb.from('meetings').select('*').order('meeting_date', { ascending: true }),
+          sb.from('attendance').select('*').order('attendance_date', { ascending: false }),
+          sb.from('payments').select('*').order('payment_date', { ascending: false }),
+          sb.from('notifications').select('*').order('created_at', { ascending: false }),
+          sb.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(60),
+          sb.from('project_history').select('*').order('created_at', { ascending: true }),
+        ]);
+
+        const firstErr = [profRes, empRes, custRes, projRes].find((r) => r.error)?.error;
+        if (firstErr) throw firstErr;
+
+        const employees = (empRes.data || []).map((e) => ({
+          id: e.id,
+          profileId: e.profile_id,
+          empCode: e.emp_code,
+          name: e.name,
+          username: e.email,
+          email: e.email,
+          phone: e.phone,
+          designation: e.designation,
+          department: e.department,
+          empRole: e.role_title,
+          workMode: e.work_mode,
+          role: 'employee',
+          status: e.status,
+          photo: M.generateRelatedSectionPhoto({ id: e.id, title: `${e.name} ${e.designation}`, section: 'Employees' }),
+        }));
+
+        const customers = (custRes.data || []).map((c) => ({
+          id: c.id,
+          profileId: c.profile_id,
+          customerCode: c.customer_code,
+          name: c.name,
+          username: c.email,
+          company: c.company || '',
+          clientDetails: c.details || '',
+          email: c.email,
+          phone: c.phone,
+          address: c.address || '',
+          role: 'customer',
+          status: c.status,
+          photo: M.generateRelatedSectionPhoto({ id: c.id, title: `${c.name} ${c.company || ''}`, section: 'Customers' }),
+        }));
+
+        const admins = (profRes.data || [])
+          .filter((p) => p.role === 'admin' || p.role === 'employer')
+          .map((p) => ({
+            id: p.id,
+            profileId: p.id,
+            name: p.name,
+            username: p.email,
+            email: p.email,
+            phone: p.phone || '',
+            role: p.role,
+            status: p.status,
+          }));
+
+        const assigns = assignRes.data || [];
+        const pCusts = pCustRes.data || [];
+        const histRows = histRes.data || [];
+
+        const projects = (projRes.data || []).map((p) => ({
+          id: p.id,
+          title: p.title,
+          location: p.address,
+          assignedSite: p.address,
+          description: p.description || '',
+          scope: p.scope || '',
+          type: p.project_type || 'Residential',
+          value: Number(p.value || 0),
+          status: p.status,
+          approvalStageIndex: p.approval_stage_index || 0,
+          progress: p.progress || 0,
+          startDate: p.start_date || '',
+          expectedCompletion: p.expected_completion || '',
+          createdDate: (p.created_at || '').slice(0, 10),
+          customerIds: pCusts.filter((pc) => pc.project_id === p.id).map((pc) => pc.customer_id),
+          employeeIds: assigns.filter((pa) => pa.project_id === p.id).map((pa) => pa.employee_id),
+          coverImg: BUILDING_IMG(p.title, p.address, p.id),
+          statusHistory: histRows
+            .filter((h) => h.project_id === p.id)
+            .map((h) => ({ status: h.status, by: h.changed_by, date: (h.created_at || '').slice(0, 16).replace('T', ' '), note: h.note })),
+        }));
+
+        const documents = (docRes.data || []).map((doc) => ({
+          id: doc.id,
+          projectId: doc.project_id,
+          name: doc.name,
+          kind: doc.kind,
+          type: doc.category,
+          drawingNumber: doc.drawing_number || '',
+          revision: doc.revision || 'Rev 1',
+          fileType: doc.file_type || '',
+          fileSize: doc.file_size || 0,
+          storagePath: doc.storage_path,
+          description: doc.description || '',
+          version: doc.version || 'v1.0',
+          uploadedBy: doc.uploaded_by_name,
+          uploadDate: (doc.created_at || '').slice(0, 10),
+          uploadTime: (doc.created_at || '').slice(11, 16),
+          customerVisible: doc.customer_visible !== false,
+        }));
+
+        const updateApprovals = (subRes.data || []).map((u) => ({
+          id: u.id,
+          projectId: u.project_id,
+          submitterId: u.submitter_id,
+          submittedBy: u.submitted_by_name,
+          submittedByRole: u.submitter_role,
+          submissionType: u.submission_type,
+          title: u.title,
+          remarks: u.description,
+          attachedFiles: Array.isArray(u.attached_paths) ? u.attached_paths : [],
+          status: u.status,
+          reviewerName: u.reviewer_name || '',
+          reviewedAt: u.reviewed_at ? u.reviewed_at.slice(0, 16).replace('T', ' ') : '',
+          adminRemarks: u.feedback || '',
+          date: (u.created_at || '').slice(0, 10),
+          time: (u.created_at || '').slice(11, 16),
+          comments: [],
+          history: [],
+        }));
+
+        const siteVisits = (svRes.data || []).map((v) => ({
+          id: v.id,
+          projectId: v.project_id,
+          submittedBy: v.submitted_by,
+          date: v.visit_date,
+          time: v.visit_time || '',
+          notes: v.notes,
+          photoPath: v.photo_path || '',
+          fileName: v.file_path || '',
+        }));
+
+        const queries = (commRes.data || []).map((c) => ({
+          id: c.id,
+          projectId: c.project_id,
+          raisedById: c.sender_id,
+          raisedByName: c.sender_name,
+          title: c.subject,
+          desc: c.message,
+          date: (c.created_at || '').slice(0, 10),
+          status: c.status,
+          messages: [{ id: c.id, senderId: c.sender_id, senderName: c.sender_name, role: c.sender_role, text: c.message, time: (c.created_at || '').slice(0, 16).replace('T', ' ') }],
+        }));
+
+        const meetings = (mtgRes.data || []).map((m) => ({
+          id: m.id,
+          projectId: m.project_id,
+          customerId: m.customer_id,
+          title: m.title,
+          desc: m.description || '',
+          date: m.meeting_date,
+          startTime: m.start_time,
+          endTime: m.end_time,
+          mode: m.mode,
+          locationOrLink: m.location_or_link || '',
+          status: m.status,
+          employeeIds: Array.isArray(m.participant_ids) ? m.participant_ids : [],
+        }));
+
+        const attendance = (attRes.data || []).map((a) => ({
+          id: a.id,
+          employeeId: a.employee_id,
+          date: a.attendance_date,
+          checkIn: a.check_in || '',
+          checkOut: a.check_out || '',
+          workingHours: a.working_hours || '',
+          workMode: a.work_mode,
+          status: a.status,
+        }));
+
+        const payments = (payRes.data || []).map((p) => ({
+          id: p.id,
+          projectId: p.project_id,
+          customerId: p.customer_id,
+          invoiceNo: p.invoice_no,
+          amount: Number(p.amount || 0),
+          method: p.payment_method,
+          ref: p.transaction_ref || '',
+          date: p.payment_date,
+          status: p.status,
+        }));
+
+        const notifications = (notifRes.data || []).map((n) => ({
+          id: n.id,
+          targetRole: n.target_role,
+          targetUserId: n.target_user_id,
+          title: n.title,
+          message: n.message,
+          read: n.is_read,
+          time: (n.created_at || '').slice(0, 16).replace('T', ' '),
+        }));
+
+        const activities = (actRes.data || []).map((a) => ({
+          id: a.id,
+          projectId: a.project_id,
+          text: `${a.actor_name}: ${a.action}`,
+          date: (a.created_at || '').slice(0, 10),
+          time: (a.created_at || '').slice(11, 16),
+        }));
+
+        this.state.data = {
+          users: [...admins, ...customers, ...employees],
+          projects,
+          tasks: [],
+          updateApprovals,
+          documents,
+          siteVisits,
+          payments,
+          meetings,
+          attendance,
+          queries,
+          notifications,
+          activities,
+        };
+      } catch (err) {
+        this.state.dbError = err?.message || 'Failed to load data from Supabase.';
+        throw err;
+      } finally {
+        this.state.loading = false;
+      }
     },
-    resetDemo() {
-      localStorage.removeItem(STORAGE_KEY);
-      this.state.data = createSeed();
-      this.persist();
+
+    subscribeRealtime(onUpdate) {
+      const sb = window.sb;
+      if (!sb || this._rtChannel) return;
+      this._rtChannel = sb
+        .channel('sanctions-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+          this.loadAllData().then(() => onUpdate && onUpdate()).catch(() => {});
+        })
+        .subscribe();
     },
+
+    async callAdminUserApi(payload) {
+      const { data: sess } = await window.sb.auth.getSession();
+      const token = sess?.session?.access_token;
+      if (!token) throw new Error('No active session token.');
+      const resp = await fetch('/api/admin-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(json.error || `Server error (${resp.status})`);
+      return json;
+    },
+
+    async uploadFileToStorage(file, projectId) {
+      const ALLOWED = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'dwg'];
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (!ALLOWED.includes(ext)) {
+        throw new Error(`Unsupported file type .${ext}. Allowed: ${ALLOWED.join(', ')}`);
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error('File exceeds 25 MB limit.');
+      }
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${projectId}/${Date.now()}_${cleanName}`;
+      const { error } = await window.sb.storage.from('sanctions-files').upload(path, file, { upsert: false });
+      if (error) throw error;
+      return path;
+    },
+
+    async downloadStorageFile(storagePath, fallbackName) {
+      const { data, error } = await window.sb.storage.from('sanctions-files').createSignedUrl(storagePath, 120);
+      if (error) throw error;
+      const a = document.createElement('a');
+      a.href = data.signedUrl;
+      a.download = fallbackName || storagePath.split('/').pop();
+      a.target = '_blank';
+      a.click();
+    },
+
+    async logActivity(action, projectId = null) {
+      const u = this.state.currentUser;
+      if (!u || !window.sb) return;
+      await window.sb.from('activity_logs').insert({
+        project_id: projectId,
+        actor_id: u.id,
+        actor_name: u.name,
+        action,
+      });
+    },
+
+    async notify(targetRole, targetUserId, title, message) {
+      if (!window.sb) return;
+      await window.sb.from('notifications').insert({
+        target_role: targetRole,
+        target_user_id: targetUserId || null,
+        title,
+        message,
+      });
+    },
+
     getLoginUrl() {
       return `${window.location.origin}/`;
     },
-    getSetupLink(u) {
-      if (!u.setupToken) { u.setupToken = generateToken(); this.persist(); }
-      return `${window.location.origin}/?setup=${encodeURIComponent(u.setupToken)}`;
-    },
-    buildWhatsAppMessage(u) {
-      const setupLink = this.getSetupLink(u);
+
+    buildWhatsAppMessage(u, setupLink) {
       const loginUrl = this.getLoginUrl();
-      const lines = [
-        'Welcome to Sanctions Project!',
-        '',
-        `Name: ${u.name}`,
-      ];
+      const lines = ['Welcome to Sanctions Project!', '', `Name: ${u.name}`];
       if (u.role === 'employee') {
         lines.push(`Employee ID: ${u.empCode || u.id}`);
         lines.push(`Role: ${u.designation || u.empRole || 'Employee'}`);
@@ -319,13 +437,14 @@
         '',
         'Your account has been created successfully.',
         '',
-        `Password Setup: ${setupLink}`,
+        `Password Setup: ${setupLink || loginUrl}`,
         '',
         'Thank you,',
         'Sanctions Project Team'
       );
       return lines.join('\n');
     },
+
     getFinancials() {
       const d = this.state.data;
       const totalValue = d.projects.reduce((sum, p) => sum + Number(p.value || 0), 0);
@@ -334,6 +453,7 @@
       const pct = totalValue > 0 ? Math.round((received / totalValue) * 100) : 0;
       return { totalValue, received, pending, pct };
     },
+
     getProjectStats() {
       const d = this.state.data;
       return {
@@ -345,43 +465,29 @@
         totalEmployees: d.users.filter((u) => u.role === 'employee').length,
         totalCustomers: d.users.filter((u) => u.role === 'customer').length,
         pendingApprovals: d.updateApprovals.filter((u) => u.status === 'Pending').length,
-        overdueTasks: d.tasks.filter((t) => t.status === 'Overdue').length,
+        approvedSubmissions: d.updateApprovals.filter((u) => u.status === 'Approved').length,
+        totalDocuments: d.documents.length,
       };
     },
-    notify(targetRole, targetUserId, title, message) {
-      this.state.data.notifications.unshift({
-        id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        targetRole, targetUserId: targetUserId || null, title, message, time: 'Just now', read: false,
-      });
-    },
+
     toast(msg) {
       const el = document.getElementById('toastRoot');
       if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(this._tt);
-      this._tt = setTimeout(() => el.classList.add('hidden'), 2600);
+      this._tt = setTimeout(() => el.classList.add('hidden'), 3000);
     },
+
     inr(n) {
       return '₹' + Number(n || 0).toLocaleString('en-IN');
     },
+
     downloadTextFile(filename, content, mime = 'text/plain') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([content], { type: mime }));
       a.download = filename;
       a.click();
-      this.toast(`Downloaded ${filename}`);
-    },
-    log(text, projectId = null) {
-      const now = new Date();
-      this.state.data.activities.unshift({
-        id: `a-${Date.now()}`,
-        projectId,
-        text,
-        date: now.toISOString().slice(0, 10),
-        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      });
-      if (this.state.data.activities.length > 60) this.state.data.activities.length = 60;
     },
   };
 })();

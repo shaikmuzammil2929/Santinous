@@ -182,14 +182,18 @@
     document.querySelectorAll('[data-dl-cd]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlCd, `Document: ${el.dataset.dlCd}`); });
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
     document.querySelectorAll('[data-pick-cq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickCq; render(); }; });
-    if (document.getElementById('custChatSend')) document.getElementById('custChatSend').onclick = () => {
+    if (document.getElementById('custChatSend')) document.getElementById('custChatSend').onclick = async () => {
       const q = d.queries.find((x) => x.id === st.selectedQueryId);
       const txt = document.getElementById('custChatInp').value.trim();
       if (!q || !txt) return;
-      q.messages.push({ id: `m-${Date.now()}`, senderId: user.id, senderName: user.name, role: 'customer', text: txt, time: 'Just now' });
-      q.unreadByAdmin = true;
-      S.notify('admin', null, 'Customer Query Message', `${user.name} replied on ${q.title}`);
-      S.persist(); render();
+      try {
+        const { error } = await window.sb.from('communications').insert({
+          project_id: q.projectId, sender_id: user.id, sender_name: user.name,
+          sender_role: 'customer', subject: q.title, message: txt,
+        });
+        if (error) throw error;
+        await S.loadAllData(); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
   }
 

@@ -309,32 +309,44 @@
     document.querySelectorAll('[data-resub-upd]').forEach((el) => { el.onclick = () => { st.modal = { type: 'resubmitUpdate', updateId: el.dataset.resubUpd }; render(); }; });
     document.querySelectorAll('[data-dl-ed]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlEd, `File: ${el.dataset.dlEd}`); });
     document.querySelectorAll('[data-pick-eq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickEq; render(); }; });
-    if (document.getElementById('empChatSend')) document.getElementById('empChatSend').onclick = () => {
+    if (document.getElementById('empChatSend')) document.getElementById('empChatSend').onclick = async () => {
       const q = d.queries.find((x) => x.id === st.selectedQueryId);
       const txt = document.getElementById('empChatInp').value.trim();
       if (!q || !txt) return;
-      q.messages.push({ id: `m-${Date.now()}`, senderId: user.id, senderName: user.name, role: 'employee', text: txt, time: 'Just now' });
-      q.unreadByAdmin = true;
-      S.notify('admin', null, 'Employee Query Reply', `${user.name} replied on ${q.title}`);
-      S.persist(); render();
+      try {
+        const { error } = await window.sb.from('communications').insert({
+          project_id: q.projectId, sender_id: user.id, sender_name: user.name,
+          sender_role: 'employee', subject: q.title, message: txt,
+        });
+        if (error) throw error;
+        await S.loadAllData(); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
     const todayStr = new Date().toISOString().slice(0, 10);
-    if (document.getElementById('empCheckInBtn')) document.getElementById('empCheckInBtn').onclick = () => {
-      if (d.attendance.some((a) => a.employeeId === user.id && a.date === todayStr)) return S.toast('Attendance already marked for today');
-      d.attendance.unshift({
-        id: `att-${Date.now()}`, employeeId: user.id, date: todayStr,
-        checkIn: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        checkOut: '', workingHours: 'In Progress', workMode: user.workMode || 'Work From Office', status: 'Present',
-      });
-      S.persist(); S.toast('Attendance marked!'); render();
+    if (document.getElementById('empCheckInBtn')) document.getElementById('empCheckInBtn').onclick = async () => {
+      const empRec = d.users.find((u) => u.role === 'employee' && (u.profileId === user.id || u.id === user.id));
+      if (!empRec) return S.toast('Employee record not found.');
+      try {
+        const { error } = await window.sb.from('attendance').insert({
+          employee_id: empRec.id, attendance_date: todayStr,
+          check_in: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          working_hours: 'In Progress', work_mode: empRec.workMode || 'Work From Office', status: 'Present',
+        });
+        if (error) throw error;
+        await S.loadAllData(); S.toast('Attendance marked!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
-    if (document.getElementById('empCheckOutBtn')) document.getElementById('empCheckOutBtn').onclick = () => {
-      const a = d.attendance.find((x) => x.employeeId === user.id && x.date === todayStr);
-      if (a && !a.checkOut) {
-        a.checkOut = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        a.workingHours = '8h 30m';
-        S.persist(); S.toast('Checked Out!'); render();
-      }
+    if (document.getElementById('empCheckOutBtn')) document.getElementById('empCheckOutBtn').onclick = async () => {
+      const empRec = d.users.find((u) => u.role === 'employee' && (u.profileId === user.id || u.id === user.id));
+      if (!empRec) return;
+      try {
+        const { error } = await window.sb.from('attendance').update({
+          check_out: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          working_hours: '8h 30m',
+        }).eq('employee_id', empRec.id).eq('attendance_date', todayStr);
+        if (error) throw error;
+        await S.loadAllData(); S.toast('Checked Out!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
   }
 
