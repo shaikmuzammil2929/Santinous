@@ -244,14 +244,21 @@ create table if not exists public.project_history (
 -- Helper Function & Row Level Security (RLS)
 -- ============================================================================
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 create or replace function public.current_user_role()
 returns text
 language sql
 stable
 security definer
+set search_path = public
 as $$
   select role from public.profiles where id = auth.uid();
 $$;
+
+grant execute on function public.current_user_role() to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.employees enable row level security;
