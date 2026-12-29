@@ -336,10 +336,27 @@ img, video, svg, canvas, iframe { max-width: 100%; display: block; }
 .tl-node.done .tl-node-dot { background: var(--green-600); color: #fff; }
 .tl-node.active .tl-node-dot { background: #fff; border: 2.5px solid #2563eb; color: #2563eb; }
 
-/* Hanging / Floating Top-Right Action Button */
+/* Hanging / Floating Action Button (Projects, Employees, Customers) */
 .hanging-action {
-  position: sticky; top: 70px; z-index: 20; display: inline-flex; align-items: center; gap: 6px;
-  box-shadow: 0 6px 18px rgba(14, 128, 64, 0.25);
+  position: fixed;
+  bottom: 76px;
+  right: 18px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(14, 128, 64, 0.36), 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+@media (min-width: 900px) {
+  .hanging-action {
+    bottom: 28px;
+    right: 28px;
+  }
 }
 
 /* Chat Thread */
