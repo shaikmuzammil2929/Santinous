@@ -5,7 +5,8 @@
 
   const pathRole = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   if (['admin', 'employee', 'customer'].includes(pathRole)) st.loginRole = pathRole;
-  let showSplash = !st.userId;
+  const setupParam = new URLSearchParams(window.location.search).get('setup');
+  let showSplash = !st.userId && !setupParam;
 
   const SANCTIONS_LOGO_SVG = (size = 44) => `
     <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
@@ -203,7 +204,7 @@
           <div class="card-title-row"><strong>Invoice — ${pay.invoiceNo}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
           <div class="invoice-sheet" id="invPrintable">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:10px;">
-              <div><strong style="font-size:17px;">SANCTIONS ARCHITECTURE</strong><div style="font-size:11.5px;color:var(--text-500);">Building Approval & Project Management</div></div>
+              <div><strong style="font-size:17px;">SANCTIONS PROJECT</strong><div style="font-size:11.5px;color:var(--text-500);">Architecture & Building Approval Management</div></div>
               <div style="text-align:right;"><strong>${pay.invoiceNo}</strong><div style="font-size:11.5px;color:var(--text-500);">Date: ${pay.date}</div></div>
             </div>
             <p style="font-size:13px;margin:4px 0;"><strong>Billed To:</strong> ${cust?.name || 'Customer'} (${cust?.phone || ''})</p>
@@ -238,7 +239,8 @@
           <div class="card-title-row"><strong>Upload ${isDrw ? 'Drawing' : 'Document'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
           <div class="input-group"><input id="udName" placeholder="${isDrw ? 'Drawing Name (e.g. Floor_Plan_v3.pdf)' : 'Document Name (e.g. Tax_Receipt.pdf)'}" /></div>
           <div class="input-group"><input id="udType" value="${isDrw ? 'Architectural Drawing' : 'Property Document'}" placeholder="Type" /></div>
-          ${isDrw ? '<div class="input-group"><input id="udVer" value="v1.0" placeholder="Version" /></div>' : ''}
+          ${isDrw ? '<div class="form-grid-2"><div class="input-group"><input id="udDrwNo" value="DRW-A-105" placeholder="Drawing Number" /></div><div class="input-group"><input id="udVer" value="Rev 1" placeholder="Revision" /></div></div>' : ''}
+          <textarea id="udDesc" class="textarea-box" placeholder="Description..." style="margin-bottom:10px;"></textarea>
           <button type="button" id="mSaveBtn" class="btn-primary">Upload to Project</button>
         </div></div>`;
     }
@@ -272,6 +274,41 @@
 
   function render() {
     const root = document.getElementById('siteRoot');
+
+    if (setupParam) {
+      const setupUser = st.data.users.find((u) => u.setupToken === setupParam);
+      root.innerHTML = `
+        <div class="login-page">
+          <div class="login-container" style="max-width:440px;display:block;">
+            <div class="login-form-pane">
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">${SANCTIONS_LOGO_SVG(36)}<span style="font-size:24px;font-weight:800;color:#0f172a;">Sanctions Project</span></div>
+              ${setupUser ? `
+                <h2 class="login-heading">Set Your Password</h2>
+                <p style="font-size:13px;color:var(--text-500);margin:0 0 14px;text-align:center;">Account: <strong>${setupUser.name}</strong> (${setupUser.phone})</p>
+                <div class="input-group"><input id="stpNew" type="password" placeholder="Enter new password (min 6 chars)" /></div>
+                <div class="input-group"><input id="stpConf" type="password" placeholder="Confirm password" /></div>
+                <button type="button" id="stpSaveBtn" class="btn-login-blue">Save Password & Go to Login</button>
+              ` : `
+                <h2 class="login-heading">Invalid or Expired Link</h2>
+                <p style="font-size:13px;color:var(--text-500);text-align:center;">Please request a new password setup link from Sanctions Project Admin.</p>
+                <a href="/" class="btn-login-blue" style="text-decoration:none;">Back to Login</a>
+              `}
+            </div>
+          </div>
+        </div>`;
+      if (document.getElementById('stpSaveBtn')) document.getElementById('stpSaveBtn').onclick = () => {
+        const p1 = document.getElementById('stpNew').value;
+        const p2 = document.getElementById('stpConf').value;
+        if (p1.length < 6) return S.toast('Password must be at least 6 characters');
+        if (p1 !== p2) return S.toast('Passwords do not match');
+        setupUser.passwordHash = S.hashPwd(p1);
+        setupUser.setupToken = S.generateToken();
+        S.persist(); S.toast('Password set! Redirecting to login...');
+        window.location.href = '/';
+      };
+      return;
+    }
+
     const user = st.data.users.find((u) => u.id === st.userId);
 
     if (!user && showSplash) {
@@ -284,7 +321,7 @@
           </svg>
           <div class="splash-content">
             ${SANCTIONS_LOGO_SVG(84)}
-            <h1 class="splash-title">Sanctions</h1>
+            <h1 class="splash-title">Sanctions Project</h1>
             <p class="splash-tagline">Work • Assign • Review • Approve</p>
           </div>
         </div>`;
@@ -294,8 +331,8 @@
 
     if (!user) {
       const roles = [
-        { role: 'admin', label: 'Admin', demo: 'admin@archportal.in' },
-        { role: 'employee', label: 'Employee', demo: 'arjun@archportal.in' },
+        { role: 'admin', label: 'Admin', demo: 'admin@sanctionsproject.in' },
+        { role: 'employee', label: 'Employee', demo: 'arjun@sanctionsproject.in' },
         { role: 'customer', label: 'Customer', demo: '9876543210' },
       ];
       const active = roles.find((r) => r.role === st.loginRole) || roles[0];
@@ -303,7 +340,7 @@
         <div class="login-page">
           <div class="login-container">
             <div class="login-hero">
-              <div style="display:flex;align-items:center;gap:10px;">${SANCTIONS_LOGO_SVG(40)}<span style="font-size:26px;font-weight:800;">Sanctions</span></div>
+              <div style="display:flex;align-items:center;gap:10px;">${SANCTIONS_LOGO_SVG(40)}<span style="font-size:26px;font-weight:800;">Sanctions Project</span></div>
               <div class="login-hero-tagline">Work • Assign • Review • Approve</div>
               <p class="login-hero-desc">Role-separated portal for Admin, Employees, and Customers — synchronized in real time.</p>
               <div class="login-hero-list">
@@ -313,13 +350,13 @@
               </div>
             </div>
             <div class="login-form-pane">
-              <div style="display:flex;align-items:center;gap:9px;margin-bottom:4px;">${SANCTIONS_LOGO_SVG(38)}<span style="font-size:28px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;">Sanctions</span></div>
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:4px;">${SANCTIONS_LOGO_SVG(38)}<span style="font-size:26px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;">Sanctions Project</span></div>
               ${LAPTOP_ILLUS_SVG}
               <h2 class="login-heading">Login to Your Account</h2>
               <div class="role-tabs-grid">
                 ${roles.map((r) => `<button type="button" class="role-tab-card ${st.loginRole === r.role ? 'active' : ''}" data-pick-role="${r.role}">${ROLE_SVG[r.role]}<span>${r.label}</span></button>`).join('')}
               </div>
-              <div class="input-group"><span>✉️</span><input id="lId" placeholder="${st.loginRole === 'customer' ? 'Registered Mobile Number' : 'Email / Mobile Number'}" /></div>
+              <div class="input-group"><span>✉️</span><input id="lId" placeholder="Registered Email / Mobile Number" /></div>
               <div class="input-group"><span>🔒</span><input id="lPwd" type="${st.showPwd ? 'text' : 'password'}" placeholder="Password" /><button type="button" id="eyeBtn" class="eye-btn">${st.showPwd ? '🙈' : '👁️'}</button></div>
               ${st.loginError ? `<div class="error-banner">${st.loginError}</div>` : ''}
               <button type="button" id="loginBtn" class="btn-login-blue">Login</button>
@@ -349,7 +386,7 @@
     }
 
     const role = user.role;
-    const brandTitle = role === 'admin' ? 'Project Admin' : role === 'employee' ? 'Employee Portal' : 'Customer Portal';
+    const brandTitle = role === 'admin' ? 'Sanctions Project' : role === 'employee' ? 'Sanctions Project' : 'Sanctions Project';
     const sideNav = role === 'admin' ? window.AdminPortal.ADMIN_SIDEBAR : role === 'employee' ? window.EmployeePortal.EMP_SIDEBAR : window.CustomerPortal.CUST_SIDEBAR;
     const footNav = role === 'admin' ? window.AdminPortal.ADMIN_MOBILE_FOOTER : role === 'employee' ? window.EmployeePortal.EMP_FOOTER : window.CustomerPortal.CUST_FOOTER;
     const pendingBadge = st.data.updateApprovals.filter((u) => u.status === 'Pending').length;
@@ -533,12 +570,18 @@
       } else if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
         const name = document.getElementById('udName').value.trim(); if (!name) return S.toast('Enter file name');
         const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
+        const now = new Date();
         d.documents.unshift({
           id: `doc-${Date.now()}`, projectId: pr.id, customerId: pr.customerIds[0],
           kind: m === 'empUploadDrw' ? 'drawing' : 'document', name, type: document.getElementById('udType').value,
-          version: document.getElementById('udVer')?.value || 'v1.0', uploadedBy: user.name,
-          uploadDate: new Date().toISOString().slice(0, 10), status: 'Pending', customerVisible: true,
+          drawingNumber: document.getElementById('udDrwNo')?.value || '',
+          revision: document.getElementById('udVer')?.value || 'Rev 1',
+          description: document.getElementById('udDesc')?.value || '',
+          uploadedBy: user.name, uploadDate: now.toISOString().slice(0, 10),
+          uploadTime: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          customerVisible: true,
         });
+        S.log(`${m === 'empUploadDrw' ? 'Drawing' : 'Document'} ${name} uploaded by ${user.name}`, pr.id);
       } else if (m === 'empSubmitUpdate') {
         const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
         const sIdx = Number(document.getElementById('suStage').value);

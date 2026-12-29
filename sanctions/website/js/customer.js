@@ -48,21 +48,22 @@
           <div class="kpi-card-col" style="background:#fef2f2;"><div class="kpi-card-col-top"><div class="kpi-icon danger">${M.I('attendance', 15)}</div><div class="kpi-label" style="margin:0;">Pending Payments</div></div><div class="kpi-val-num" style="color:#b91c1c;">${S.inr(pending)}</div></div>
         </div>
 
-        ${activeProj ? `
-          <div class="card">
-            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
-              ${M.renderAutoPhoto({ id: activeProj.id, title: activeProj.title, location: activeProj.location, section: 'All Projects' }, activeProj.coverImg, 'auto-thumb')}
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:11px;color:var(--green-700);font-weight:700;">${activeProj.id}</div>
-                <strong style="font-size:16px;">${activeProj.title}</strong>
-                <div style="font-size:12px;color:var(--text-500);">${activeProj.location}</div>
-              </div>
-              <span class="status-pill ${activeProj.status === 'On Hold' ? 'st-amber' : 'st-green'}">${activeProj.status}</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Project Progress</span><strong>${activeProj.progress}%</strong></div>
-            <div class="progress-track" style="margin-bottom:10px;"><div class="progress-fill" style="width:${activeProj.progress}%"></div></div>
-            <button type="button" class="btn-primary btn-sm" data-cust-proj="${activeProj.id}">Open Project Details ›</button>
-          </div>` : ''}
+        <div class="card">
+          <div class="card-title-row"><h3 class="card-title">My Projects (${myProjects.length})</h3><button type="button" class="link-btn" data-go="projects">View All ›</button></div>
+          <div class="list-stack">
+            ${myProjects.map((p) => `
+              <div class="list-row" style="flex-wrap:wrap;">
+                ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb-sm')}
+                <div style="flex:1;min-width:180px;">
+                  <div style="font-size:11px;color:var(--green-700);font-weight:700;">${p.id}</div>
+                  <strong>${p.title}</strong>
+                  <div style="font-size:12px;color:var(--text-500);">📍 ${p.location}<br>${p.description}</div>
+                </div>
+                <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
+                <button type="button" class="btn-primary btn-sm" data-cust-ws="${p.id}">Open Workspace</button>
+              </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No projects assigned yet.</div>'}
+          </div>
+        </div>
 
         <div class="grid-2">
           <div class="card">
@@ -110,30 +111,8 @@
         </div>`;
     }
 
-    if (st.page === 'projectDetail') {
-      const p = activeProj;
-      if (!p) return '<div class="card">Project not found.</div>';
-      const pDocs = d.documents.filter((doc) => doc.projectId === p.id && doc.kind === 'document' && doc.customerVisible);
-      const pDrws = d.documents.filter((doc) => doc.projectId === p.id && doc.kind === 'drawing' && doc.customerVisible);
-      return `
-        <div class="page-head">
-          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
-          <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : 'st-green'}">${p.status}</span>
-        </div>
-        <div class="card">
-          <div style="font-size:13px;font-weight:800;margin-bottom:6px;">Project Progress Timeline (${p.progress}%)</div>
-          ${window.AdminPortal.renderTimeline(p.approvalStageIndex || 0, p.status === 'On Hold')}
-        </div>
-        <div class="grid-2">
-          <div class="card">
-            <div class="card-title-row"><h3 class="card-title">${M.I('documents', 16)} Documents (${pDocs.length})</h3><button type="button" class="chip" data-open-modal="custUploadDoc">Upload</button></div>
-            <div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><button type="button" class="chip" data-dl-cd="${doc.name}">⬇ Download</button></div>`).join('') || 'No documents yet.'}</div>
-          </div>
-          <div class="card">
-            <div class="card-title-row"><h3 class="card-title">${M.I('drawings', 16)} Drawings (${pDrws.length})</h3></div>
-            <div class="list-stack">${pDrws.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name} (${doc.version})</strong><button type="button" class="chip" data-dl-cd="${doc.name}">⬇ Download</button></div>`).join('') || 'No drawings yet.'}</div>
-          </div>
-        </div>`;
+    if (st.page === 'projectDetail' || st.page === 'projectDocsWorkspace') {
+      return window.AdminPortal.renderProjectDocsWorkspace(user);
     }
 
     if (st.page === 'payments') {
@@ -194,6 +173,12 @@
     const st = S.state;
     const d = st.data;
     document.querySelectorAll('[data-cust-proj]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.custProj; st.page = 'projectDetail'; render(); }; });
+    document.querySelectorAll('[data-cust-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.custWs; st.page = 'projectDocsWorkspace'; render(); }; });
+    if (document.getElementById('dlAllDocsBtn')) document.getElementById('dlAllDocsBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'docs', user);
+    if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'drws', user);
+    if (document.getElementById('dlCompleteZipBtn')) document.getElementById('dlCompleteZipBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'all', user);
+    document.querySelectorAll('[data-prev-file]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevFile }; render(); }; });
+    document.querySelectorAll('[data-dl-file]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlFile, `Sanctions Project File: ${el.dataset.dlFile}`); });
     document.querySelectorAll('[data-dl-cd]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlCd, `Document: ${el.dataset.dlCd}`); });
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
     document.querySelectorAll('[data-pick-cq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickCq; render(); }; });

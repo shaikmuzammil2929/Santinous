@@ -20,10 +20,17 @@
   const ADMIN_MOBILE_FOOTER = [
     ['dashboard', M.I('dashboard'), 'Home'],
     ['projects', M.I('projects'), 'Projects'],
-    ['approvals', M.I('approvals'), 'Approvals'],
+    ['documents', M.I('documents'), 'Docs'],
     ['employees', M.I('employees'), 'Employees'],
-    ['meetings', M.I('schedule'), 'Meetings'],
+    ['customers', M.I('customers'), 'Customers'],
   ];
+
+  function statusPillClass(st) {
+    if (st === 'Completed') return 'st-green';
+    if (st === 'On Hold') return 'st-amber';
+    if (st === 'Pending') return 'st-slate';
+    return 'st-blue';
+  }
 
   function renderTimeline(stageIdx, isOnHold) {
     return `
@@ -39,6 +46,179 @@
       </div>`;
   }
 
+  function downloadProjectZip(projectId, mode, user) {
+    const d = S.state.data;
+    const p = d.projects.find((x) => x.id === projectId);
+    if (!p) return;
+    const safeProj = p.title.replace(/[^a-z0-9]+/gi, '_');
+    const canSeeHidden = user.role !== 'customer';
+    const docs = d.documents.filter((x) => x.projectId === p.id && x.kind === 'document' && (canSeeHidden || x.customerVisible));
+    const drws = d.documents.filter((x) => x.projectId === p.id && x.kind === 'drawing' && (canSeeHidden || x.customerVisible));
+    const visits = d.siteVisits.filter((x) => x.projectId === p.id);
+    const comms = d.queries.filter((x) => x.projectId === p.id);
+    const logs = d.activities.filter((x) => x.projectId === p.id);
+
+    const entries = [];
+    if (mode === 'docs' || mode === 'all') {
+      docs.forEach((doc) => {
+        entries.push({
+          path: `${safeProj}/Documents/${doc.name}.txt`,
+          content: `Document: ${doc.name}\nType: ${doc.type}\nDescription: ${doc.description || ''}\nUploaded By: ${doc.uploadedBy}\nDate: ${doc.uploadDate} ${doc.uploadTime || ''}\nProject: ${p.title} (${p.id})`,
+        });
+      });
+    }
+    if (mode === 'drws' || mode === 'all') {
+      drws.forEach((drw) => {
+        entries.push({
+          path: `${safeProj}/Drawings/${drw.name}.txt`,
+          content: `Drawing: ${drw.name}\nDrawing No: ${drw.drawingNumber || 'N/A'}\nRevision: ${drw.revision || 'Rev 1'}\nType: ${drw.type}\nDescription: ${drw.description || ''}\nUploaded By: ${drw.uploadedBy}\nDate: ${drw.uploadDate} ${drw.uploadTime || ''}`,
+        });
+      });
+    }
+    if (mode === 'all') {
+      visits.forEach((v, i) => {
+        entries.push({
+          path: `${safeProj}/Site_Visits/Site_Visit_${i + 1}_${v.date}.txt`,
+          content: `Site Visit #${i + 1}\nSubmitted By: ${v.submittedBy}\nDate: ${v.date} ${v.time}\nNotes: ${v.notes}\nFile: ${v.fileName || 'None'}`,
+        });
+      });
+      comms.forEach((q, i) => {
+        const msgs = (q.messages || []).map((m) => `[${m.time}] ${m.senderName} (${m.role}): ${m.text}`).join('\n');
+        entries.push({
+          path: `${safeProj}/Communication_History/Thread_${i + 1}_${q.title.replace(/[^a-z0-9]+/gi, '_')}.txt`,
+          content: `Query: ${q.title}\nStatus: ${q.status}\nRaised By: ${q.raisedByName}\n\n${msgs}`,
+        });
+      });
+      const historyReport = [
+        `SANCTIONS PROJECT — COMPLETE PROJECT HISTORY REPORT`,
+        `Project: ${p.title} (${p.id})`,
+        `Address: ${p.location}`,
+        `Current Status: ${p.status}`,
+        `Progress: ${p.progress}%`,
+        ``,
+        `--- STATUS CHANGE HISTORY ---`,
+        ...(p.statusHistory || []).map((h) => `${h.date} | ${h.status} | By ${h.by} | ${h.note || ''}`),
+        ``,
+        `--- ACTIVITY LOG ---`,
+        ...logs.map((l) => `${l.date || ''} ${l.time} | ${l.text}`),
+      ].join('\n');
+      entries.push({ path: `${safeProj}/Project_History_Report.txt`, content: historyReport });
+    }
+
+    if (!entries.length) {
+      entries.push({ path: `${safeProj}/README.txt`, content: `No files available in this selection for ${p.title}.` });
+    }
+    const zipName = mode === 'docs' ? `${safeProj}_Documents.zip` : mode === 'drws' ? `${safeProj}_Drawings.zip` : `${safeProj}_Complete_Files.zip`;
+    window.SanctionsZip.downloadZip(zipName, entries);
+    S.toast(`Downloaded ${zipName}`);
+  }
+
+  function renderProjectDocsWorkspace(user) {
+    const st = S.state;
+    const d = st.data;
+    const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
+    if (!p) return '<div class="card">Project not found.</div>';
+    const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
+    const canSeeHidden = user.role !== 'customer';
+    const docs = d.documents.filter((x) => x.projectId === p.id && x.kind === 'document' && (canSeeHidden || x.customerVisible));
+    const drws = d.documents.filter((x) => x.projectId === p.id && x.kind === 'drawing' && (canSeeHidden || x.customerVisible));
+    const visits = d.siteVisits.filter((x) => x.projectId === p.id);
+    const comms = d.queries.filter((x) => x.projectId === p.id);
+    const logs = d.activities.filter((x) => x.projectId === p.id);
+
+    return `
+      <div class="page-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="chip" data-go="${user.role === 'admin' ? 'documents' : 'projects'}">← Back</button>
+          <h1 class="page-title">${p.title} — Workspace</h1>
+        </div>
+        <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
+          <div style="flex:1;min-width:200px;">
+            <div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • Client: ${client?.name || 'Client'}</div>
+            <div style="font-size:13px;color:var(--text-700);margin:2px 0;">📍 ${p.location}</div>
+            <div style="font-size:12.5px;color:var(--text-500);">${p.description}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-primary btn-sm" id="dlAllDocsBtn">${M.I('download', 14)} Download All Documents</button>
+          <button type="button" class="btn-primary btn-sm" id="dlAllDrwsBtn">${M.I('download', 14)} Download All Drawings</button>
+          <button type="button" class="chip active" id="dlCompleteZipBtn">${M.I('download', 14)} Download Complete Project Files (ZIP)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:10px;">1. Documents (${docs.length})</h3>
+        <div class="list-stack">
+          ${docs.map((doc) => `
+            <div class="list-row">
+              <div class="row-icon">${M.I('documents', 16)}</div>
+              <div style="flex:1;min-width:0;">
+                <strong>${doc.name}</strong>
+                <div style="font-size:11.5px;color:var(--text-500);">${doc.type} • By ${doc.uploadedBy} • ${doc.uploadDate} ${doc.uploadTime || ''}<br>${doc.description || ''}</div>
+              </div>
+              <button type="button" class="chip" data-prev-file="${doc.id}">${M.I('eye', 13)} View</button>
+              <button type="button" class="chip" data-dl-file="${doc.name}">${M.I('download', 13)} Download</button>
+            </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No documents uploaded for this project.</div>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:10px;">2. Drawings (${drws.length})</h3>
+        <div class="list-stack">
+          ${drws.map((drw) => `
+            <div class="list-row">
+              <div class="row-icon">${M.I('drawings', 16)}</div>
+              <div style="flex:1;min-width:0;">
+                <strong>${drw.name}</strong> <span class="status-pill st-blue">${drw.drawingNumber || 'DRW'} • ${drw.revision || 'Rev 1'}</span>
+                <div style="font-size:11.5px;color:var(--text-500);">${drw.type} • By ${drw.uploadedBy} • ${drw.uploadDate} ${drw.uploadTime || ''}<br>${drw.description || ''}</div>
+              </div>
+              <button type="button" class="chip" data-prev-file="${drw.id}">${M.I('eye', 13)} View</button>
+              <button type="button" class="chip" data-dl-file="${drw.name}">${M.I('download', 13)} Download</button>
+            </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No drawings uploaded for this project.</div>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:10px;">3. Site Visits (${visits.length})</h3>
+        <div class="list-stack">
+          ${visits.map((v) => `
+            <div class="list-row">
+              ${v.photo ? `<img src="${v.photo}" alt="Site Visit" style="width:68px;height:52px;border-radius:8px;object-fit:cover;" />` : `<div class="row-icon">${M.I('siteVisits', 16)}</div>`}
+              <div style="flex:1;min-width:0;">
+                <strong>Site Inspection by ${v.submittedBy}</strong>
+                <div style="font-size:11.5px;color:var(--text-500);">${v.date} ${v.time} • ${v.notes}</div>
+              </div>
+              ${v.fileName ? `<button type="button" class="chip" data-dl-file="${v.fileName}">${M.I('download', 13)} ${v.fileName}</button>` : ''}
+            </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No site visits recorded.</div>'}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">4. Communication Timeline (${comms.length})</h3>
+          <div class="list-stack">
+            ${comms.flatMap((q) => (q.messages || []).map((m) => `
+              <div class="list-row">
+                <div style="flex:1;"><strong>${m.senderName} (${m.role})</strong> <span style="font-size:11px;color:var(--text-400);">• ${q.title}</span><div style="font-size:12.5px;color:var(--text-700);">${m.text}</div></div>
+                <span style="font-size:11px;color:var(--text-400);">${m.time}</span>
+              </div>`)).join('') || '<div style="font-size:13px;color:var(--text-500);">No communication history yet.</div>'}
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">5. Complete Project History</h3>
+          <div class="list-stack">
+            ${(p.statusHistory || []).map((h) => `<div class="list-row"><strong style="flex:1;">Status → ${h.status} (${h.by})</strong><span style="font-size:11px;color:var(--text-400);">${h.date}</span></div>`).join('')}
+            ${logs.map((l) => `<div class="list-row"><span style="flex:1;font-size:12.5px;">${l.text}</span><span style="font-size:11px;color:var(--text-400);">${l.date} ${l.time}</span></div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
   function renderAdminPage(user) {
     const st = S.state;
     const d = st.data;
@@ -49,13 +229,13 @@
     if (st.page === 'dashboard') {
       return `
         <div class="page-head">
-          <h1 class="page-title">Admin Dashboard</h1>
+          <h1 class="page-title">Sanctions Project — Admin Dashboard</h1>
           <span class="chip">${M.I('schedule', 14)} Live Overview</span>
         </div>
 
         <div class="kpi-grid-4">
           <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-val">${stats.totalProjects}</div><div class="kpi-label">Total Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.activeProjects}</div><div class="kpi-label">Active Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Ongoing Projects</div></div></button>
           <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon" style="background:#fef3c7;color:#b45309;">${M.I('hold')}</div><div><div class="kpi-val">${stats.onHoldProjects}</div><div class="kpi-label">Projects On Hold</div></div></button>
           <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
           <button type="button" class="kpi-card" data-go="customers"><div class="kpi-icon">${M.I('customers')}</div><div><div class="kpi-val">${stats.totalCustomers}</div><div class="kpi-label">Total Customers</div></div></button>
@@ -98,7 +278,7 @@
             ${d.projects.slice(0, 4).map((p) => `
               <div style="cursor:pointer;" data-open-project="${p.id}">
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700;">
-                  <span>${p.title} <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}" style="margin-left:6px;">${p.status}</span></span>
+                  <span>${p.title} <span class="status-pill ${statusPillClass(p.status)}" style="margin-left:6px;">${p.status}</span></span>
                   <span>${p.progress}%</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
@@ -108,22 +288,22 @@
     }
 
     if (st.page === 'projects') {
-      const cats = ['All Projects', 'In Progress', 'Under Review', 'On Hold', 'Completed', 'Pending'];
+      const cats = ['All', ...S.COMMON_STATUSES];
       const list = d.projects.filter((p) => {
-        const mc = st.allProjectsFilter === 'All Projects' || p.status === st.allProjectsFilter;
+        const mc = st.allProjectsFilter === 'All' || p.status === st.allProjectsFilter;
         const mq = !st.projectSearch || p.title.toLowerCase().includes(st.projectSearch.toLowerCase()) || p.id.toLowerCase().includes(st.projectSearch.toLowerCase());
         return mc && mq;
       });
       return `
         <div class="page-head">
           <h1 class="page-title">All Projects (${list.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="createProject">${M.I('plus', 15)} Create Project</button>
+          <button type="button" class="btn-primary btn-sm hanging-action" data-go="createProject">${M.I('plus', 15)} Create Project</button>
         </div>
         <div class="search-bar">${M.I('search', 16)}<input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
         <div class="chips-scroll">${cats.map((c) => `<button type="button" class="chip ${st.allProjectsFilter === c ? 'active' : ''}" data-pf="${c}">${c}</button>`).join('')}</div>
         <div class="grid-3">
           ${list.map((p) => {
-            const client = d.users.find((u) => p.customerIds.includes(u.id));
+            const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
             const emps = (p.employeeIds || []).map((eid) => d.users.find((u) => u.id === eid)?.name).filter(Boolean).join(', ');
             return `
               <div class="card" style="display:flex;flex-direction:column;gap:8px;">
@@ -141,7 +321,7 @@
                 </div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;">
                   <span>Progress: <strong>${p.progress}%</strong></span>
-                  <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
+                  <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
                 <button type="button" class="btn-primary btn-sm" style="width:100%;margin-top:4px;" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
@@ -150,8 +330,203 @@
         </div>`;
     }
 
-    if (st.page === 'projectDetail') {
-      return renderProjectWorkspace();
+    if (st.page === 'createProject') {
+      const emps = d.users.filter((u) => u.role === 'employee');
+      return `
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">Create Project</h1></div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Full Project Name *</div>
+          <div class="input-group"><input id="cpFullName" placeholder="Enter full project name" /></div>
+
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Address *</div>
+          <div class="input-group"><input id="cpAddress" placeholder="Single-line project site address" /></div>
+
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Description / Scope *</div>
+          <textarea id="cpScope" class="textarea-box" placeholder="Enter project description & scope..." style="margin-bottom:10px;"></textarea>
+
+          <div class="form-grid-2">
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Name *</div><div class="input-group"><input id="cpClientName" placeholder="Enter client name" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Email Address *</div><div class="input-group"><input id="cpClientEmail" type="email" placeholder="client@example.com" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Mobile Number *</div><div class="input-group"><input id="cpClientMobile" placeholder="10-digit mobile number" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Details</div><div class="input-group"><input id="cpClientDetails" placeholder="Company, city or notes" /></div></div>
+          </div>
+
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Assign Employees (Searchable Multi-Select)</div>
+          <div class="input-group">${M.I('search', 14)}<input id="cpEmpFilterInp" placeholder="Filter employees by name or role..." /></div>
+          <div id="cpEmpMultiBox" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:#fafcff;">
+            ${emps.map((e) => `<label class="chip cp-emp-item" data-emp-label="${e.name.toLowerCase()} ${(e.designation || '').toLowerCase()}"><input type="checkbox" class="cp-emp-chk" value="${e.id}" /> ${e.name} (${e.designation})</label>`).join('')}
+          </div>
+
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Value (Optional, INR)</div>
+          <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpVal" type="number" placeholder="Optional project value in INR" /></div>
+
+          <div style="display:flex;gap:10px;margin-top:8px;">
+            <button type="button" class="btn-outline" style="flex:1;border-color:var(--border-strong);color:var(--text-700);" data-go="projects">Cancel</button>
+            <button type="button" id="cpSubmitFullBtn" class="btn-primary" style="flex:1;">Create Project</button>
+          </div>
+        </div>`;
+    }
+
+    if (st.page === 'projectDetail') return renderProjectWorkspace();
+    if (st.page === 'projectDocsWorkspace') return renderProjectDocsWorkspace(user);
+
+    if (st.page === 'documents') {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const q = (st.docSearch || '').toLowerCase().trim();
+
+      const filteredProjects = d.projects.filter((p) => {
+        const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
+        const pDocs = d.documents.filter((x) => x.projectId === p.id);
+        const matchesStatus = st.docStatusFilter === 'All' || p.status === st.docStatusFilter;
+
+        let matchesDate = true;
+        const dates = pDocs.map((x) => x.uploadDate).concat(p.createdDate ? [p.createdDate] : []);
+        const latestDate = dates.sort().slice(-1)[0] || '';
+        if (st.docDateFilter === 'Today') matchesDate = dates.includes(todayIso);
+        else if (st.docDateFilter === 'Yesterday') matchesDate = dates.includes(yestIso);
+        else if (st.docDateFilter === 'Recent' || st.docDateFilter === 'Latest') {
+          matchesDate = latestDate >= yestIso || pDocs.length > 0;
+        }
+
+        const hay = [
+          p.title, p.id, p.description, client?.name || '',
+          ...pDocs.map((x) => `${x.name} ${x.drawingNumber || ''} ${x.type}`),
+        ].join(' ').toLowerCase();
+        const matchesSearch = !q || hay.includes(q);
+        return matchesStatus && matchesDate && matchesSearch;
+      });
+
+      return `
+        <div class="page-head"><h1 class="page-title">Documents & Drawings</h1></div>
+        <div class="search-bar">${M.I('search', 16)}<input id="docSearchInp" value="${st.docSearch}" placeholder="Search Projects, Clients, Documents or Drawings" /></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div class="chips-scroll" style="margin:0;">
+            <span style="font-size:12px;font-weight:700;color:var(--text-500);align-self:center;">Date:</span>
+            ${['All', 'Today', 'Yesterday', 'Latest', 'Recent'].map((df) => `<button type="button" class="chip ${st.docDateFilter === df ? 'active' : ''}" data-ddf="${df}">${df}</button>`).join('')}
+          </div>
+          <div class="chips-scroll" style="margin:0;">
+            <span style="font-size:12px;font-weight:700;color:var(--text-500);align-self:center;">Status:</span>
+            ${['All', 'Pending', 'Ongoing', 'Completed', 'On Hold'].map((sf) => `<button type="button" class="chip ${st.docStatusFilter === sf ? 'active' : ''}" data-dsf="${sf}">${sf}</button>`).join('')}
+          </div>
+        </div>
+        <div class="grid-3">
+          ${filteredProjects.map((p) => {
+            const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
+            const pDocs = d.documents.filter((x) => x.projectId === p.id && x.kind === 'document');
+            const pDrws = d.documents.filter((x) => x.projectId === p.id && x.kind === 'drawing');
+            const allFiles = [...pDocs, ...pDrws].sort((a, b) => (b.uploadDate || '').localeCompare(a.uploadDate || ''));
+            const last = allFiles[0];
+            return `
+              <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
+                    <strong style="font-size:15px;">${p.title}</strong>
+                  </div>
+                  <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-500);">
+                  Client: <strong>${client?.name || 'Client'}</strong><br>
+                  ${p.description}
+                </div>
+                <div style="font-size:12px;color:var(--text-700);background:#f8fafc;padding:8px;border-radius:8px;border:1px solid var(--border);">
+                  Documents: <strong>${pDocs.length}</strong> • Drawings: <strong>${pDrws.length}</strong><br>
+                  Last Submission: <strong>${last?.uploadDate || '—'}</strong> • By: <strong>${last?.uploadedBy || '—'}</strong>
+                </div>
+                <button type="button" class="btn-primary btn-sm" style="width:100%;" data-view-docs-ws="${p.id}">${M.I('documents', 14)} View Documents</button>
+              </div>`;
+          }).join('') || '<div class="card">No projects match your search or filters.</div>'}
+        </div>`;
+    }
+
+    if (st.page === 'customers') {
+      let custs = d.users.filter((u) => u.role === 'customer');
+      if (st.customerSearch) {
+        const q = st.customerSearch.toLowerCase();
+        custs = custs.filter((c) => `${c.name} ${c.customerCode} ${c.company} ${c.email} ${c.phone}`.toLowerCase().includes(q));
+      }
+      if (st.customerFilter === 'Ongoing') custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status === 'Ongoing'));
+      else if (st.customerFilter === 'Completed') custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status === 'Completed'));
+      return `
+        <div class="page-head">
+          <h1 class="page-title">Customers (${custs.length})</h1>
+          <button type="button" class="btn-primary btn-sm hanging-action" data-go="addCustomer">${M.I('plus', 15)} Add Customer</button>
+        </div>
+        <div class="search-bar">${M.I('search', 16)}<input id="custSearchInp" value="${st.customerSearch}" placeholder="Search customers by name, ID, mobile, email..." /></div>
+        <div class="chips-scroll">${['All', 'Ongoing', 'Completed'].map((f) => `<button type="button" class="chip ${st.customerFilter === f ? 'active' : ''}" data-cflt="${f}">${f}</button>`).join('')}</div>
+        <div class="grid-3">
+          ${custs.map((c) => {
+            const relProjs = d.projects.filter((p) => p.customerIds.includes(c.id));
+            return `
+              <div class="card">
+                <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+                  ${M.renderAutoPhoto({ id: c.id, title: `${c.name} ${c.company}`, section: 'Customers' }, c.photo, 'auto-thumb-sm')}
+                  <div style="flex:1;min-width:0;">
+                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${c.name}</strong><span class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}">${c.status}</span></div>
+                    <div style="font-size:11.5px;color:var(--text-500);">${c.customerCode || c.id}</div>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--text-500);margin-bottom:10px;">
+                  📱 ${c.phone} • 📧 ${c.email}<br>
+                  📚 Projects: ${relProjs.map((p) => p.title).join(', ') || 'None'}
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View Customer / Credentials</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    if (st.page === 'addCustomer') {
+      return `
+        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="customers">← Back</button><h1 class="page-title">Add Customer</h1></div></div>
+        <div class="card">
+          <div class="form-grid-2">
+            <div class="input-group"><input id="acName" placeholder="Customer Name *" /></div>
+            <div class="input-group"><input id="acCompany" placeholder="Company / Details" /></div>
+            <div class="input-group"><input id="acPhone" placeholder="Registered Mobile Number *" /></div>
+            <div class="input-group"><input id="acEmail" placeholder="Email Address *" /></div>
+          </div>
+          <div class="input-group"><input id="acAddr" placeholder="Address" /></div>
+          <button type="button" id="acSaveBtn" class="btn-primary">Create Customer & Open Credentials</button>
+        </div>`;
+    }
+
+    if (st.page === 'customerDetail') {
+      const c = d.users.find((u) => u.id === st.selectedCustomerId);
+      if (!c) return '<div class="card">Customer not found.</div>';
+      const projs = d.projects.filter((p) => p.customerIds.includes(c.id));
+      const salesTotal = projs.reduce((s, p) => s + Number(p.value || 0), 0);
+      const paidTotal = d.payments.filter((x) => x.customerId === c.id && x.status === 'Paid').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const recip = st.waRecipientPhone || c.phone || '';
+      return `
+        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="customers">← Back</button><h1 class="page-title">Customer Details — ${c.name}</h1></div></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:8px;">Profile & Sales Details</h3>
+            <p style="font-size:13px;margin:4px 0;"><strong>Name:</strong> ${c.name} (${c.customerCode})</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Username:</strong> ${c.username || c.email}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Email:</strong> ${c.email}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Mobile:</strong> ${c.phone}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Login URL:</strong> ${S.getLoginUrl()}</p>
+            <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
+            <p style="font-size:13px;margin:4px 0;"><strong>Total Sales Value:</strong> ${S.inr(salesTotal)} • <strong>Paid:</strong> ${S.inr(paidTotal)} • <strong>Pending:</strong> ${S.inr(Math.max(0, salesTotal - paidTotal))}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Projects:</strong> ${projs.map((p) => `${p.title} (${p.status})`).join(', ') || 'None'}</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:8px;">Create Password & Share via WhatsApp</h3>
+            <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">Passwords are stored as secure cryptographic hashes. Use the setup link or set a password below.</div>
+            <div class="input-group"><input id="credPwdInp" placeholder="Enter new password (min 6 chars)" /><button type="button" id="credGenBtn" class="chip">Generate</button></div>
+            <button type="button" id="credSetBtn" class="btn-primary btn-sm" style="margin-bottom:12px;">${M.I('key', 14)} Set / Reset Password</button>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">WhatsApp Recipient Mobile Number (Editable)</div>
+            <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
+            <button type="button" id="shareWaBtn" class="btn-primary" style="background:#16a34a;">${M.I('share', 15)} Share via WhatsApp</button>
+          </div>
+        </div>`;
     }
 
     if (st.page === 'employees') {
@@ -163,7 +538,7 @@
       return `
         <div class="page-head">
           <h1 class="page-title">Employees (${emps.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="addEmployee">${M.I('plus', 15)} Add Employee</button>
+          <button type="button" class="btn-primary btn-sm hanging-action" data-go="addEmployee">${M.I('plus', 15)} Add Employee</button>
         </div>
         <div class="search-bar">${M.I('search', 16)}<input id="empSearchInp" value="${st.empSearch}" placeholder="Search employees by name, ID, role..." /></div>
         <div class="grid-3">
@@ -179,61 +554,62 @@
                   </div>
                 </div>
                 <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">
-                  📧 ${e.email}<br>📱 ${e.phone}<br>
-                  🏢 Mode: <strong>${e.workMode || 'Work From Office'}</strong><br>
-                  📚 Projects: ${assigned.length ? assigned.join(', ') : 'None'}
+                  📧 ${e.email} • 📱 ${e.phone}<br>
+                  🏢 ${e.workMode || 'Work From Office'} • Projects: ${assigned.length}
                 </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="chip" data-toggle-u="${e.id}">${e.status === 'Active' ? 'Deactivate' : 'Activate'}</button>
-                  <button type="button" class="chip" data-edit-u="${e.id}">Edit</button>
-                </div>
+                <button type="button" class="btn-primary btn-sm" style="width:100%;" data-open-emp-page="${e.id}">${M.I('eye', 13)} View Employee / Credentials</button>
               </div>`;
           }).join('')}
         </div>`;
     }
 
-    if (st.page === 'customers') {
-      let custs = d.users.filter((u) => u.role === 'customer');
-      if (st.customerSearch) {
-        const q = st.customerSearch.toLowerCase();
-        custs = custs.filter((c) => `${c.name} ${c.customerCode} ${c.company} ${c.email} ${c.phone}`.toLowerCase().includes(q));
-      }
-      if (st.customerFilter === 'Ongoing') {
-        custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status !== 'Completed'));
-      } else if (st.customerFilter === 'Completed') {
-        custs = custs.filter((c) => d.projects.some((p) => p.customerIds.includes(c.id) && p.status === 'Completed'));
-      }
+    if (st.page === 'addEmployee') {
       return `
-        <div class="page-head">
-          <h1 class="page-title">Customers (${custs.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="addCustomer">${M.I('plus', 15)} Add Customer</button>
-        </div>
-        <div class="search-bar">${M.I('search', 16)}<input id="custSearchInp" value="${st.customerSearch}" placeholder="Search customers by name, ID, mobile, email..." /></div>
-        <div class="chips-scroll">
-          ${['All', 'Ongoing', 'Completed'].map((f) => `<button type="button" class="chip ${st.customerFilter === f ? 'active' : ''}" data-cflt="${f}">${f}</button>`).join('')}
-        </div>
-        <div class="grid-3">
-          ${custs.map((c) => {
-            const relProjs = d.projects.filter((p) => p.customerIds.includes(c.id));
-            return `
-              <div class="card">
-                <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
-                  ${M.renderAutoPhoto({ id: c.id, title: `${c.name} ${c.company}`, section: 'Customers' }, c.photo, 'auto-thumb-sm')}
-                  <div style="flex:1;min-width:0;">
-                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${c.name}</strong><span class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}">${c.status}</span></div>
-                    <div style="font-size:11.5px;color:var(--text-500);">${c.customerCode || c.id} • ${c.company}</div>
-                  </div>
-                </div>
-                <div style="font-size:12px;color:var(--text-500);margin-bottom:10px;">
-                  📱 ${c.phone}<br>📧 ${c.email}<br>
-                  📚 Projects: ${relProjs.map((p) => p.title).join(', ') || 'None'}
-                </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="chip" data-view-cust="${c.id}">${M.I('eye', 13)} View Customer</button>
-                  <button type="button" class="btn-primary btn-sm" data-cust-pwd="${c.id}">${M.I('key', 13)} Create Password</button>
-                </div>
-              </div>`;
-          }).join('')}
+        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="employees">← Back</button><h1 class="page-title">Add Employee</h1></div></div>
+        <div class="card">
+          <div class="form-grid-2">
+            <div class="input-group"><input id="aeName" placeholder="Full Name *" /></div>
+            <div class="input-group"><input id="aeCode" value="EMP-${101 + d.users.filter((u) => u.role === 'employee').length}" placeholder="Employee ID *" /></div>
+            <div class="input-group"><input id="aeEmail" placeholder="Email Address *" /></div>
+            <div class="input-group"><input id="aePhone" placeholder="Mobile Number *" /></div>
+          </div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Work Mode *</div>
+          <div class="input-group"><select id="aeMode"><option>Work From Office</option><option>Work From Home</option></select></div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="aeRole">${S.EMPLOYEE_ROLES.map((r) => `<option value="${r.role}">${r.role}</option>`).join('')}</select></div>
+            <div class="input-group"><select id="aeStatus"><option>Active</option><option>Inactive</option></select></div>
+          </div>
+          <div class="input-group"><input id="aePwd" placeholder="Initial Password (min 6 chars)" value="password123" /></div>
+          <button type="button" id="aeSaveBtn" class="btn-primary">Create Employee & Open Credentials</button>
+        </div>`;
+    }
+
+    if (st.page === 'employeeDetail') {
+      const e = d.users.find((u) => u.id === st.selectedEmployeeId);
+      if (!e) return '<div class="card">Employee not found.</div>';
+      const recip = st.waRecipientPhone || e.phone || '';
+      return `
+        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="employees">← Back</button><h1 class="page-title">Employee Details — ${e.name}</h1></div></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:8px;">Employee Credentials Profile</h3>
+            <p style="font-size:13px;margin:4px 0;"><strong>Employee Name:</strong> ${e.name}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Employee ID:</strong> ${e.empCode}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Role:</strong> ${e.designation}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Username:</strong> ${e.username || e.email}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Email Address:</strong> ${e.email}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Mobile Number:</strong> ${e.phone}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Work Mode:</strong> ${e.workMode || 'Work From Office'}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Login URL:</strong> ${S.getLoginUrl()}</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:8px;">Create Password & Share via WhatsApp</h3>
+            <div class="input-group"><input id="credPwdInp" placeholder="Enter new password (min 6 chars)" /><button type="button" id="credGenBtn" class="chip">Generate</button></div>
+            <button type="button" id="credSetBtn" class="btn-primary btn-sm" style="margin-bottom:12px;">${M.I('key', 14)} Set / Reset Password</button>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">WhatsApp Recipient Mobile Number (Editable)</div>
+            <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
+            <button type="button" id="shareWaBtn" class="btn-primary" style="background:#16a34a;">${M.I('share', 15)} Share via WhatsApp</button>
+          </div>
         </div>`;
     }
 
@@ -259,8 +635,7 @@
                 <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">
                   📚 Project: <strong>${pr?.title || ''}</strong><br>
                   👥 Participants: ${cust?.name || 'Client'}, ${emps}<br>
-                  📅 ${m.date} • 🕒 ${m.startTime} – ${m.endTime}<br>
-                  📍 ${m.mode}: ${m.locationOrLink || ''}
+                  📅 ${m.date} • 🕒 ${m.startTime} – ${m.endTime} • ${m.mode}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   ${m.status === 'Upcoming' ? `<button type="button" class="chip" data-mtg-cancel="${m.id}" style="color:#dc2626;">Cancel</button>` : ''}
@@ -274,40 +649,29 @@
     if (st.page === 'approvals') {
       return `
         <div class="page-head"><h1 class="page-title">Update Approvals</h1></div>
-        <div class="info-banner">Updating a project's approval stage or approving an update synchronizes across Admin, Employee, and Customer portals.</div>
         <div class="card">
           <h3 class="card-title" style="margin-bottom:10px;">Project Approval Stages</h3>
           <div class="list-stack">
-            ${d.projects.map((p) => {
-              const client = d.users.find((u) => p.customerIds.includes(u.id));
-              const emp = d.users.find((u) => p.employeeIds.includes(u.id));
-              return `
-                <div class="list-row" style="flex-wrap:wrap;">
-                  <div style="flex:1;min-width:200px;">
-                    <strong>${p.title} (${p.id})</strong>
-                    <div style="font-size:12px;color:var(--text-500);">Client: ${client?.name || ''} • Lead: ${emp?.name || ''} • Updated: ${p.createdDate}</div>
-                  </div>
-                  <select class="chip" data-upd-proj-stage="${p.id}">
-                    ${S.APPROVAL_STAGES.map((stg, idx) => `<option value="${idx}" ${p.approvalStageIndex === idx ? 'selected' : ''}>${idx + 1}. ${stg}</option>`).join('')}
-                  </select>
-                </div>`;
-            }).join('')}
+            ${d.projects.map((p) => `
+              <div class="list-row" style="flex-wrap:wrap;">
+                <div style="flex:1;min-width:200px;"><strong>${p.title} (${p.id})</strong></div>
+                <select class="chip" data-upd-proj-stage="${p.id}">
+                  ${S.APPROVAL_STAGES.map((stg, idx) => `<option value="${idx}" ${p.approvalStageIndex === idx ? 'selected' : ''}>${idx + 1}. ${stg}</option>`).join('')}
+                </select>
+              </div>`).join('')}
           </div>
         </div>
         <div class="card">
-          <div class="card-title-row"><h3 class="card-title">Employee Update Submissions</h3></div>
+          <h3 class="card-title" style="margin-bottom:10px;">Employee Update Submissions</h3>
           <div class="chips-scroll">${['Pending', 'Approved', 'Rejected'].map((f) => `<button type="button" class="chip ${st.approvalFilter === f ? 'active' : ''}" data-af="${f}">${f} (${d.updateApprovals.filter((x) => x.status === f).length})</button>`).join('')}</div>
           <div class="list-stack">
-            ${d.updateApprovals.filter((x) => x.status === st.approvalFilter).map((u) => {
-              const pr = d.projects.find((p) => p.id === u.projectId);
-              return `
-                <div class="list-row">
-                  <div class="row-icon">${M.I('approvals', 16)}</div>
-                  <div style="flex:1;min-width:0;"><strong>${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${pr?.title || ''} • By ${u.submittedBy} • ${u.date} • ${u.progress}%</div></div>
-                  <span class="status-pill ${u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : 'st-amber'}">${u.status}</span>
-                  ${u.status === 'Pending' ? `<button type="button" class="btn-primary btn-sm" data-open-review="${u.id}">Review</button>` : ''}
-                </div>`;
-            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No items in this category.</div>'}
+            ${d.updateApprovals.filter((x) => x.status === st.approvalFilter).map((u) => `
+              <div class="list-row">
+                <div class="row-icon">${M.I('approvals', 16)}</div>
+                <div style="flex:1;min-width:0;"><strong>${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">By ${u.submittedBy} • ${u.date} • ${u.progress}%</div></div>
+                <span class="status-pill ${u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : 'st-amber'}">${u.status}</span>
+                ${u.status === 'Pending' ? `<button type="button" class="btn-primary btn-sm" data-open-review="${u.id}">Review</button>` : ''}
+              </div>`).join('') || 'No submissions.'}
           </div>
         </div>`;
     }
@@ -338,12 +702,6 @@
     if (st.page === 'accounts') {
       return `
         <div class="page-head"><h1 class="page-title">Accounts & Project Ledger</h1></div>
-        <div class="payment-banner" style="grid-template-columns: 200px repeat(3, 1fr);">
-          <div class="payment-banner-head">${M.I('accounts', 18)}<span>Collection (${fin.pct}%)</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Pending Payments</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
-        </div>
         <div class="card data-table-wrap">
           <table class="data-table"><thead><tr><th>PROJECT</th><th>CLIENT</th><th>TOTAL VALUE</th><th>RECEIVED</th><th>PENDING</th><th>PROGRESS</th></tr></thead><tbody>
             ${d.projects.map((p) => {
@@ -359,88 +717,25 @@
 
     if (st.page === 'attendance') {
       const emps = d.users.filter((u) => u.role === 'employee');
-      const filteredAtt = d.attendance.filter((a) => {
-        const md = !st.attDateFilter || a.date === st.attDateFilter;
-        const me = st.attEmpFilter === 'All' || a.employeeId === st.attEmpFilter;
-        const mm = st.attModeFilter === 'All' || a.workMode === st.attModeFilter;
-        return md && me && mm;
-      });
+      const filteredAtt = d.attendance.filter((a) => (!st.attDateFilter || a.date === st.attDateFilter) && (st.attEmpFilter === 'All' || a.employeeId === st.attEmpFilter) && (st.attModeFilter === 'All' || a.workMode === st.attModeFilter));
       return `
         <div class="page-head"><h1 class="page-title">Attendance Management</h1></div>
-        <div class="card">
-          <div class="form-grid-2" style="margin-bottom:0;">
-            <div class="input-group"><input id="attDateFlt" type="date" value="${st.attDateFilter}" /></div>
-            <div class="input-group"><select id="attEmpFlt"><option value="All">All Employees</option>${emps.map((e) => `<option value="${e.id}" ${st.attEmpFilter === e.id ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div>
-            <div class="input-group"><select id="attModeFlt"><option value="All">All Work Modes</option><option ${st.attModeFilter === 'Work From Office' ? 'selected' : ''}>Work From Office</option><option ${st.attModeFilter === 'Work From Home' ? 'selected' : ''}>Work From Home</option></select></div>
-            <button type="button" id="attClearFlt" class="chip">Clear Filters</button>
-          </div>
-        </div>
-        <div class="card data-table-wrap">
-          <table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>HOURS</th><th>STATUS</th></tr></thead><tbody>
-            ${filteredAtt.map((a) => {
-              const emp = d.users.find((u) => u.id === a.employeeId);
-              return `<tr><td><strong>${emp?.name || a.employeeId}</strong></td><td>${a.date}</td><td>${a.workMode || emp?.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td></tr>`;
-            }).join('') || '<tr><td colspan="7">No attendance records match filter.</td></tr>'}
-          </tbody></table>
-        </div>`;
+        <div class="card"><div class="form-grid-2" style="margin-bottom:0;">
+          <div class="input-group"><input id="attDateFlt" type="date" value="${st.attDateFilter}" /></div>
+          <div class="input-group"><select id="attEmpFlt"><option value="All">All Employees</option>${emps.map((e) => `<option value="${e.id}" ${st.attEmpFilter === e.id ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div>
+          <div class="input-group"><select id="attModeFlt"><option value="All">All Work Modes</option><option ${st.attModeFilter === 'Work From Office' ? 'selected' : ''}>Work From Office</option><option ${st.attModeFilter === 'Work From Home' ? 'selected' : ''}>Work From Home</option></select></div>
+          <button type="button" id="attClearFlt" class="chip">Clear Filters</button>
+        </div></div>
+        <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>HOURS</th><th>STATUS</th></tr></thead><tbody>
+          ${filteredAtt.map((a) => { const emp = d.users.find((u) => u.id === a.employeeId); return `<tr><td><strong>${emp?.name || a.employeeId}</strong></td><td>${a.date}</td><td>${a.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td></tr>`; }).join('') || '<tr><td colspan="7">No records.</td></tr>'}
+        </tbody></table></div>`;
     }
 
-    if (st.page === 'documents') {
-      // Strictly project-wise Documents & Drawings (NO Upload Documents, Approved Documents, Approve Documents buttons)
-      if (st.docProjectViewId && st.docViewKind) {
-        const pr = d.projects.find((p) => p.id === st.docProjectViewId);
-        const items = d.documents.filter((doc) => doc.projectId === st.docProjectViewId && doc.kind === st.docViewKind);
-        const isDrw = st.docViewKind === 'drawing';
-        return `
-          <div class="page-head">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <button type="button" class="chip" id="docBackBtn">← Back to Projects</button>
-              <h1 class="page-title">${pr?.title || ''} — ${isDrw ? 'Drawings' : 'Documents'}</h1>
-            </div>
-          </div>
-          <div class="card data-table-wrap">
-            <table class="data-table"><thead><tr><th>${isDrw ? 'DRAWING NAME' : 'DOCUMENT NAME'}</th><th>TYPE</th>${isDrw ? '<th>VERSION</th>' : ''}<th>UPLOADED BY</th><th>UPLOAD DATE</th>${!isDrw ? '<th>STATUS</th>' : ''}<th>PREVIEW / DOWNLOAD</th></tr></thead><tbody>
-              ${items.map((item) => `
-                <tr>
-                  <td><strong>${item.name}</strong></td>
-                  <td>${item.type}</td>
-                  ${isDrw ? `<td>${item.version}</td>` : ''}
-                  <td>${item.uploadedBy}</td>
-                  <td>${item.uploadDate}</td>
-                  ${!isDrw ? `<td><span class="status-pill ${item.status === 'Approved' ? 'st-green' : 'st-amber'}">${item.status}</span></td>` : ''}
-                  <td><div style="display:flex;gap:6px;"><button type="button" class="chip" data-prev-doc="${item.id}">${M.I('eye', 13)} Preview</button><button type="button" class="chip" data-dl-doc="${item.name}">${M.I('download', 13)} Download</button></div></td>
-                </tr>`).join('') || `<tr><td colspan="6">No ${isDrw ? 'drawings' : 'documents'} uploaded for this project yet.</td></tr>`}
-            </tbody></table>
-          </div>`;
-      }
-      return `
-        <div class="page-head"><h1 class="page-title">Documents & Drawings</h1></div>
-        <div class="grid-3">
-          ${d.projects.map((p) => {
-            const client = d.users.find((u) => p.customerIds.includes(u.id));
-            return `
-              <div class="card">
-                <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
-                <strong style="font-size:15px;">${p.title}</strong>
-                <div style="font-size:12px;color:var(--text-500);margin:4px 0 8px;">Client: <strong>${client?.name || 'Client'}</strong> • <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : 'st-green'}">${p.status}</span></div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="chip" data-open-project="${p.id}">View Project</button>
-                  <button type="button" class="btn-primary btn-sm" data-view-pdocs="${p.id}">${M.I('documents', 13)} View Documents</button>
-                  <button type="button" class="chip" data-view-pdrws="${p.id}">${M.I('drawings', 13)} View Drawings</button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`;
-    }
+    if (st.page === 'queries') return renderQueriesPage(user);
 
-    if (st.page === 'queries') {
-      return renderQueriesPage(user);
-    }
-
-    // Settings
     return `
       <div class="page-head"><h1 class="page-title">Settings</h1><div style="display:flex;gap:8px;"><button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Data Backup (JSON)</button><button type="button" id="resetDemoBtn" class="chip">Reset Demo Data</button></div></div>
-      <div class="card"><h3 class="card-title" style="margin-bottom:8px;">System Security & Synchronization</h3><p style="font-size:13px;color:var(--text-700);">All user passwords are stored as cryptographic hashes. Changes made in Admin, Employee, or Customer panels synchronize immediately across persistent storage.</p></div>`;
+      <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Sanctions Project — Security & Sync</h3><p style="font-size:13px;color:var(--text-700);">All passwords are stored as cryptographic hashes with temporary password-setup links. All modules synchronize through SanctionsStore.</p></div>`;
   }
 
   function renderQueriesPage(user) {
@@ -450,39 +745,11 @@
     return `
       <div class="page-head"><h1 class="page-title">Queries & Conversations</h1></div>
       <div class="grid-2">
+        <div class="card"><div class="list-stack">${d.queries.map((item) => `<div class="list-row" style="cursor:pointer;" data-pick-q="${item.id}"><div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">By ${item.raisedByName} • ${item.date}</div></div><span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span></div>`).join('')}</div></div>
         <div class="card">
-          <h3 class="card-title" style="margin-bottom:10px;">All Project Queries (${d.queries.length})</h3>
-          <div class="list-stack">
-            ${d.queries.map((item) => {
-              const pr = d.projects.find((p) => p.id === item.projectId);
-              return `
-                <div class="list-row" style="cursor:pointer;${q?.id === item.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}" data-pick-q="${item.id}">
-                  <div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${pr?.title || ''} • By ${item.raisedByName} • ${item.date}</div></div>
-                  ${item.unreadByAdmin ? '<span class="status-pill st-blue">New</span>' : ''}
-                  <span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span>
-                </div>`;
-            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No queries yet.</div>'}
-          </div>
-        </div>
-        <div class="card">
-          ${q ? `
-            <div class="card-title-row">
-              <strong>${q.title}</strong>
-              ${q.status !== 'Resolved' ? `<button type="button" class="btn-primary btn-sm" data-resolve-q="${q.id}">Mark Resolved</button>` : '<span class="status-pill st-green">Resolved</span>'}
-            </div>
-            ${q.attachment ? `<div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">📎 Attachment: ${q.attachment}</div>` : ''}
-            <div class="chat-thread">
-              ${(q.messages || []).map((m) => `
-                <div class="chat-bubble ${m.role === 'admin' ? 'me' : 'other'}">
-                  <div><strong>${m.senderName}</strong></div>
-                  <div>${m.text}</div>
-                  <div class="chat-meta">${m.time}</div>
-                </div>`).join('')}
-            </div>
-            <div style="display:flex;gap:8px;">
-              <input id="admChatInp" class="input-group" style="margin:0;flex:1;" placeholder="Reply to query..." />
-              <button type="button" id="admChatSend" class="btn-primary btn-sm">${M.I('send', 14)} Send</button>
-            </div>` : 'Select a query'}
+          ${q ? `<div class="card-title-row"><strong>${q.title}</strong>${q.status !== 'Resolved' ? `<button type="button" class="btn-primary btn-sm" data-resolve-q="${q.id}">Mark Resolved</button>` : '<span class="status-pill st-green">Resolved</span>'}</div>
+            <div class="chat-thread">${(q.messages || []).map((m) => `<div class="chat-bubble ${m.role === 'admin' ? 'me' : 'other'}"><strong>${m.senderName}</strong><div>${m.text}</div><div class="chat-meta">${m.time}</div></div>`).join('')}</div>
+            <div style="display:flex;gap:8px;"><input id="admChatInp" class="input-group" style="margin:0;flex:1;" placeholder="Reply..." /><button type="button" id="admChatSend" class="btn-primary btn-sm">${M.I('send', 14)} Send</button></div>` : 'Select a query'}
         </div>
       </div>`;
   }
@@ -498,80 +765,184 @@
 
     return `
       <div class="page-head">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button type="button" class="chip" data-go="projects">← Back</button>
-          <h1 class="page-title">${p.title}</h1>
-        </div>
+        <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <span class="status-pill ${isOnHold ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
+          <select class="chip" id="wsStatusSelect">
+            ${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}
+          </select>
           ${isOnHold
             ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>`
             : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
         </div>
       </div>
-
       <div class="card">
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
           ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div>
-            <div style="font-size:13px;color:var(--text-700);margin:2px 0;">${p.description}</div>
-            <div style="font-size:12px;color:var(--text-500);">📍 Assigned Site: <strong>${p.assignedSite || p.location}</strong></div>
-          </div>
+          <div style="flex:1;min-width:0;"><div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div><div style="font-size:13px;color:var(--text-700);">${p.description}</div><div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div></div>
         </div>
-        <div style="font-size:13px;font-weight:800;margin-bottom:6px;">Approval Progress (${p.progress}%)</div>
         ${renderTimeline(p.approvalStageIndex || 0, isOnHold)}
       </div>
-
       <div class="grid-2">
-        <div class="card">
-          <h3 class="card-title" style="margin-bottom:8px;">Customer & Team Information</h3>
-          <p style="font-size:13px;margin:4px 0;"><strong>Customer:</strong> ${cust?.name || 'Client'} (${cust?.phone || ''})</p>
-          <p style="font-size:13px;margin:4px 0;"><strong>Assigned Employees:</strong> ${emps.map((e) => `${e.name} (${e.designation})`).join(', ') || 'None'}</p>
-          <p style="font-size:13px;margin:4px 0;"><strong>Drawing Status:</strong> ${p.drawingStatus || 'In Progress'} • <strong>Document Status:</strong> ${p.documentStatus || 'Verified'}</p>
-        </div>
-        <div class="card">
-          <h3 class="card-title" style="margin-bottom:8px;">Payment Information</h3>
-          <p style="font-size:13px;margin:4px 0;"><strong>Total Value:</strong> ${S.inr(p.value)}</p>
-          <p style="font-size:13px;margin:4px 0;color:#15803d;"><strong>Payment Received:</strong> ${S.inr(pPay)}</p>
-          <p style="font-size:13px;margin:4px 0;color:#b91c1c;"><strong>Pending Payment:</strong> ${S.inr(Math.max(0, p.value - pPay))}</p>
-        </div>
+        <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Customer & Team</h3><p style="font-size:13px;"><strong>Customer:</strong> ${cust?.name || ''} (${cust?.phone || ''})<br><strong>Employees:</strong> ${emps.map((e) => e.name).join(', ') || 'None'}</p><button type="button" class="btn-primary btn-sm" data-view-docs-ws="${p.id}">View Documents & Drawings</button></div>
+        <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Payment Info</h3><p style="font-size:13px;"><strong>Total:</strong> ${S.inr(p.value)} • <strong style="color:#15803d;">Paid:</strong> ${S.inr(pPay)} • <strong style="color:#b91c1c;">Pending:</strong> ${S.inr(Math.max(0, p.value - pPay))}</p></div>
       </div>`;
+  }
+
+  function updateProjectStatus(p, newStatus, byName, note) {
+    p.status = newStatus;
+    if (newStatus === 'Completed') p.progress = 100;
+    p.statusHistory = p.statusHistory || [];
+    p.statusHistory.push({ status: newStatus, by: byName, date: new Date().toLocaleString(), note: note || `Status changed to ${newStatus}` });
+    (p.employeeIds || []).forEach((eid) => S.notify('employee', eid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`));
+    (p.customerIds || []).forEach((cid) => S.notify('customer', cid, `Project ${newStatus}`, `${p.title} is now ${newStatus}.`));
+    S.log(`Project ${p.title} status changed to ${newStatus}`, p.id);
+    S.persist();
   }
 
   function bindAdminEvents(render) {
     const st = S.state;
     const d = st.data;
     document.querySelectorAll('[data-open-project]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.openProject; st.page = 'projectDetail'; render(); }; });
+    document.querySelectorAll('[data-view-docs-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.viewDocsWs; st.page = 'projectDocsWorkspace'; render(); }; });
     document.querySelectorAll('[data-pf]').forEach((el) => { el.onclick = () => { st.allProjectsFilter = el.dataset.pf; render(); }; });
     if (document.getElementById('projSearchInp')) document.getElementById('projSearchInp').oninput = (e) => { st.projectSearch = e.target.value; render(); };
     if (document.getElementById('empSearchInp')) document.getElementById('empSearchInp').oninput = (e) => { st.empSearch = e.target.value; render(); };
     if (document.getElementById('custSearchInp')) document.getElementById('custSearchInp').oninput = (e) => { st.customerSearch = e.target.value; render(); };
     document.querySelectorAll('[data-cflt]').forEach((el) => { el.onclick = () => { st.customerFilter = el.dataset.cflt; render(); }; });
 
+    if (document.getElementById('docSearchInp')) document.getElementById('docSearchInp').oninput = (e) => { st.docSearch = e.target.value; render(); };
+    document.querySelectorAll('[data-ddf]').forEach((el) => { el.onclick = () => { st.docDateFilter = el.dataset.ddf; render(); }; });
+    document.querySelectorAll('[data-dsf]').forEach((el) => { el.onclick = () => { st.docStatusFilter = el.dataset.dsf; render(); }; });
+
+    if (document.getElementById('cpEmpFilterInp')) document.getElementById('cpEmpFilterInp').oninput = (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.cp-emp-item').forEach((el) => { el.style.display = el.dataset.empLabel.includes(q) ? '' : 'none'; });
+    };
+
+    if (document.getElementById('cpSubmitFullBtn')) document.getElementById('cpSubmitFullBtn').onclick = () => {
+      if (st.submittingProject) return;
+      const title = document.getElementById('cpFullName').value.trim();
+      const addr = document.getElementById('cpAddress').value.trim();
+      const scope = document.getElementById('cpScope').value.trim();
+      const cName = document.getElementById('cpClientName').value.trim();
+      const cEmail = document.getElementById('cpClientEmail').value.trim();
+      const cPhone = document.getElementById('cpClientMobile').value.trim();
+      const cDetails = document.getElementById('cpClientDetails').value.trim();
+      const val = Number(document.getElementById('cpVal').value || 0);
+
+      if (!title || !addr || !cName || !cPhone) return S.toast('Please fill Project Name, Address, Client Name and Mobile Number');
+      if (d.projects.some((p) => p.title.toLowerCase() === title.toLowerCase() && p.location.toLowerCase() === addr.toLowerCase())) {
+        return S.toast('Duplicate project detected with same name and address.');
+      }
+
+      st.submittingProject = true;
+      let cust = d.users.find((u) => u.role === 'customer' && (u.phone === cPhone || (cEmail && u.email.toLowerCase() === cEmail.toLowerCase())));
+      if (!cust) {
+        const cid = `cust-${Date.now()}`;
+        cust = {
+          id: cid, customerCode: `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`,
+          name: cName, username: cEmail || cPhone, company: cDetails || cName, clientDetails: cDetails,
+          email: cEmail, phone: cPhone, address: addr, passwordHash: S.hashPwd('password123'),
+          role: 'customer', status: 'Active', setupToken: S.generateToken(),
+          photo: M.generateRelatedSectionPhoto({ id: cid, title: cName, section: 'Customers' }),
+        };
+        d.users.unshift(cust);
+      }
+
+      const pid = `PRJ-2025-${String(d.projects.length + 1).padStart(3, '0')}`;
+      const empIds = Array.from(document.querySelectorAll('.cp-emp-chk:checked')).map((x) => x.value);
+      d.projects.unshift({
+        id: pid, title, description: scope || title, location: addr, assignedSite: addr, type: 'Residential',
+        createdDate: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10),
+        expectedCompletion: '2025-06-30', status: 'Pending', approvalStageIndex: 0, progress: 10, value: val,
+        drawingStatus: 'Pending', documentStatus: 'Pending', customerIds: [cust.id], employeeIds: empIds,
+        coverImg: S.BUILDING_IMG(title, addr, pid),
+        statusHistory: [{ status: 'Pending', by: 'Administrator', date: new Date().toLocaleString(), note: 'Project created' }],
+      });
+      empIds.forEach((eid) => S.notify('employee', eid, 'New Project Assigned', `You were assigned to ${title}.`));
+      S.notify('customer', cust.id, 'New Project Created', `${title} is now visible in your portal.`);
+      S.log(`Created project ${title} (${pid})`, pid);
+      st.submittingProject = false;
+      S.persist(); S.toast(`Project ${pid} created!`); st.page = 'projects'; render();
+    };
+
+    if (document.getElementById('wsStatusSelect')) document.getElementById('wsStatusSelect').onchange = (e) => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (p) { updateProjectStatus(p, e.target.value, 'Administrator'); S.toast(`Status updated to ${e.target.value}`); render(); }
+    };
     if (document.getElementById('holdProjBtn')) document.getElementById('holdProjBtn').onclick = () => {
-      const p = d.projects.find((x) => x.id === st.selectedProjectId); if (!p) return;
-      p.status = 'On Hold';
-      (p.employeeIds || []).forEach((eid) => S.notify('employee', eid, 'Project Put On Hold', `${p.title} has been put On Hold by Admin.`));
-      (p.customerIds || []).forEach((cid) => S.notify('customer', cid, 'Project Status: On Hold', `${p.title} is currently On Hold.`));
-      S.log(`Put project ${p.title} On Hold`);
-      S.persist(); S.toast(`${p.title} is now On Hold`); render();
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (p) { updateProjectStatus(p, 'On Hold', 'Administrator', 'Put On Hold by Admin'); S.toast(`${p.title} is now On Hold`); render(); }
     };
     if (document.getElementById('resumeProjBtn')) document.getElementById('resumeProjBtn').onclick = () => {
-      const p = d.projects.find((x) => x.id === st.selectedProjectId); if (!p) return;
-      p.status = 'In Progress';
-      (p.employeeIds || []).forEach((eid) => S.notify('employee', eid, 'Project Resumed', `${p.title} has been resumed to In Progress.`));
-      (p.customerIds || []).forEach((cid) => S.notify('customer', cid, 'Project Resumed', `${p.title} is back In Progress.`));
-      S.log(`Resumed project ${p.title}`);
-      S.persist(); S.toast(`${p.title} resumed to In Progress`); render();
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (p) { updateProjectStatus(p, 'Ongoing', 'Administrator', 'Resumed by Admin'); S.toast(`${p.title} resumed to Ongoing`); render(); }
     };
 
-    document.querySelectorAll('[data-toggle-u]').forEach((el) => { el.onclick = () => { const u = d.users.find((x) => x.id === el.dataset.toggleU); if (u) { u.status = u.status === 'Active' ? 'Inactive' : 'Active'; S.persist(); render(); } }; });
-    document.querySelectorAll('[data-view-cust]').forEach((el) => { el.onclick = () => { st.modal = { type: 'viewCustomer', userId: el.dataset.viewCust }; render(); }; });
-    document.querySelectorAll('[data-cust-pwd]').forEach((el) => { el.onclick = () => { st.modal = { type: 'custPassword', userId: el.dataset.custPwd, tempPwd: '' }; render(); }; });
-    document.querySelectorAll('[data-mflt]').forEach((el) => { el.onclick = () => { st.meetingFilter = el.dataset.mflt; render(); }; });
-    document.querySelectorAll('[data-mtg-cancel]').forEach((el) => { el.onclick = () => { const m = d.meetings.find((x) => x.id === el.dataset.mtgCancel); if (m) { m.status = 'Cancelled'; S.persist(); S.toast('Meeting cancelled'); render(); } }; });
+    document.querySelectorAll('[data-open-cust-page]').forEach((el) => { el.onclick = () => { st.selectedCustomerId = el.dataset.openCustPage; st.waRecipientPhone = ''; st.page = 'customerDetail'; render(); }; });
+    document.querySelectorAll('[data-open-emp-page]').forEach((el) => { el.onclick = () => { st.selectedEmployeeId = el.dataset.openEmpPage; st.waRecipientPhone = ''; st.page = 'employeeDetail'; render(); }; });
 
+    if (document.getElementById('acSaveBtn')) document.getElementById('acSaveBtn').onclick = () => {
+      const name = document.getElementById('acName').value.trim();
+      const phone = document.getElementById('acPhone').value.trim();
+      const email = document.getElementById('acEmail').value.trim();
+      if (!name || !phone) return S.toast('Enter customer name and mobile number');
+      const cid = `cust-${Date.now()}`;
+      d.users.unshift({
+        id: cid, customerCode: `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`,
+        name, username: email || phone, company: document.getElementById('acCompany').value.trim() || name,
+        email, phone, address: document.getElementById('acAddr').value.trim(),
+        passwordHash: S.hashPwd(S.generatePassword(10)), role: 'customer', status: 'Active', setupToken: S.generateToken(),
+        photo: M.generateRelatedSectionPhoto({ id: cid, title: name, section: 'Customers' }),
+      });
+      st.selectedCustomerId = cid; st.waRecipientPhone = phone; S.persist(); S.toast('Customer created!'); st.page = 'customerDetail'; render();
+    };
+
+    if (document.getElementById('aeSaveBtn')) document.getElementById('aeSaveBtn').onclick = () => {
+      const name = document.getElementById('aeName').value.trim();
+      const phone = document.getElementById('aePhone').value.trim();
+      const email = document.getElementById('aeEmail').value.trim();
+      if (!name || !phone || !email) return S.toast('Enter employee name, email and mobile');
+      const rInfo = S.EMPLOYEE_ROLES.find((x) => x.role === document.getElementById('aeRole').value);
+      const eid = `emp-${Date.now()}`;
+      d.users.unshift({
+        id: eid, empCode: document.getElementById('aeCode').value.trim(), name, username: email,
+        designation: rInfo?.role || 'Staff', empRole: rInfo?.role || 'Staff', responsibility: rInfo?.resp || '',
+        workMode: document.getElementById('aeMode').value, email, phone,
+        passwordHash: S.hashPwd(document.getElementById('aePwd').value || S.generatePassword(10)),
+        role: 'employee', status: document.getElementById('aeStatus').value, setupToken: S.generateToken(),
+        photo: M.generateRelatedSectionPhoto({ id: eid, title: name, section: 'Employees' }),
+      });
+      st.selectedEmployeeId = eid; st.waRecipientPhone = phone; S.persist(); S.toast('Employee created!'); st.page = 'employeeDetail'; render();
+    };
+
+    const targetUser = st.page === 'customerDetail' ? d.users.find((u) => u.id === st.selectedCustomerId) : st.page === 'employeeDetail' ? d.users.find((u) => u.id === st.selectedEmployeeId) : null;
+    if (targetUser) {
+      if (document.getElementById('credGenBtn')) document.getElementById('credGenBtn').onclick = () => { document.getElementById('credPwdInp').value = S.generatePassword(10); };
+      if (document.getElementById('credSetBtn')) document.getElementById('credSetBtn').onclick = () => {
+        const pw = document.getElementById('credPwdInp').value.trim();
+        if (pw.length < 6) return S.toast('Password must be at least 6 characters');
+        targetUser.passwordHash = S.hashPwd(pw);
+        S.persist(); S.toast(`Secure password hash saved for ${targetUser.name}!`);
+      };
+      if (document.getElementById('waRecipInp')) document.getElementById('waRecipInp').oninput = (e) => { st.waRecipientPhone = e.target.value; };
+      if (document.getElementById('shareWaBtn')) document.getElementById('shareWaBtn').onclick = () => {
+        const rawPhone = (document.getElementById('waRecipInp').value || targetUser.phone || '').replace(/\D/g, '');
+        if (!rawPhone) return S.toast('Enter a valid WhatsApp recipient number');
+        const waPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+        const msg = encodeURIComponent(S.buildWhatsAppMessage(targetUser));
+        window.open(`https://wa.me/${waPhone}?text=${msg}`, '_blank');
+      };
+    }
+
+    if (document.getElementById('dlAllDocsBtn')) document.getElementById('dlAllDocsBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'docs', d.users.find((u) => u.id === st.userId));
+    if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'drws', d.users.find((u) => u.id === st.userId));
+    if (document.getElementById('dlCompleteZipBtn')) document.getElementById('dlCompleteZipBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'all', d.users.find((u) => u.id === st.userId));
+    document.querySelectorAll('[data-prev-file]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevFile }; render(); }; });
+    document.querySelectorAll('[data-dl-file]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlFile, `Sanctions Project File: ${el.dataset.dlFile}`); });
+
+    document.querySelectorAll('[data-mflt]').forEach((el) => { el.onclick = () => { st.meetingFilter = el.dataset.mflt; render(); }; });
+    document.querySelectorAll('[data-mtg-cancel]').forEach((el) => { el.onclick = () => { const m = d.meetings.find((x) => x.id === el.dataset.mtgCancel); if (m) { m.status = 'Cancelled'; S.persist(); render(); } }; });
     document.querySelectorAll('[data-upd-proj-stage]').forEach((el) => {
       el.onchange = () => {
         const p = d.projects.find((x) => x.id === el.dataset.updProjStage);
@@ -579,50 +950,32 @@
           const idx = Number(el.value);
           p.approvalStageIndex = idx;
           p.progress = Math.round(((idx + 1) / S.APPROVAL_STAGES.length) * 100);
-          if (idx === S.APPROVAL_STAGES.length - 1) p.status = 'Completed';
-          S.log(`Updated ${p.title} stage to ${S.APPROVAL_STAGES[idx]}`);
-          S.persist(); S.toast(`Stage updated to ${S.APPROVAL_STAGES[idx]}`); render();
+          if (idx === S.APPROVAL_STAGES.length - 1) updateProjectStatus(p, 'Completed', 'Administrator', 'All approval stages completed');
+          else S.persist();
+          S.toast(`Stage updated to ${S.APPROVAL_STAGES[idx]}`); render();
         }
       };
     });
     document.querySelectorAll('[data-af]').forEach((el) => { el.onclick = () => { st.approvalFilter = el.dataset.af; render(); }; });
     document.querySelectorAll('[data-open-review]').forEach((el) => { el.onclick = () => { st.modal = { type: 'reviewUpdate', updateId: el.dataset.openReview }; render(); }; });
-
     if (document.getElementById('attDateFlt')) document.getElementById('attDateFlt').onchange = (e) => { st.attDateFilter = e.target.value; render(); };
     if (document.getElementById('attEmpFlt')) document.getElementById('attEmpFlt').onchange = (e) => { st.attEmpFilter = e.target.value; render(); };
     if (document.getElementById('attModeFlt')) document.getElementById('attModeFlt').onchange = (e) => { st.attModeFilter = e.target.value; render(); };
     if (document.getElementById('attClearFlt')) document.getElementById('attClearFlt').onclick = () => { st.attDateFilter = ''; st.attEmpFilter = 'All'; st.attModeFilter = 'All'; render(); };
-
-    document.querySelectorAll('[data-view-pdocs]').forEach((el) => { el.onclick = () => { st.docProjectViewId = el.dataset.viewPdocs; st.docViewKind = 'document'; render(); }; });
-    document.querySelectorAll('[data-view-pdrws]').forEach((el) => { el.onclick = () => { st.docProjectViewId = el.dataset.viewPdrws; st.docViewKind = 'drawing'; render(); }; });
-    if (document.getElementById('docBackBtn')) document.getElementById('docBackBtn').onclick = () => { st.docProjectViewId = null; st.docViewKind = null; render(); };
-    document.querySelectorAll('[data-prev-doc]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevDoc }; render(); }; });
-    document.querySelectorAll('[data-dl-doc]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlDoc, `Sanctions File: ${el.dataset.dlDoc}\nDownloaded: ${new Date().toLocaleString()}`); });
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
-
-    document.querySelectorAll('[data-pick-q]').forEach((el) => {
-      el.onclick = () => {
-        st.selectedQueryId = el.dataset.pickQ;
-        const q = d.queries.find((x) => x.id === st.selectedQueryId);
-        if (q) { q.unreadByAdmin = false; S.persist(); }
-        render();
-      };
-    });
-    document.querySelectorAll('[data-resolve-q]').forEach((el) => {
-      el.onclick = () => { const q = d.queries.find((x) => x.id === el.dataset.resolveQ); if (q) { q.status = 'Resolved'; S.persist(); S.toast('Query marked Resolved'); render(); } };
-    });
+    document.querySelectorAll('[data-pick-q]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickQ; render(); }; });
+    document.querySelectorAll('[data-resolve-q]').forEach((el) => { el.onclick = () => { const q = d.queries.find((x) => x.id === el.dataset.resolveQ); if (q) { q.status = 'Resolved'; S.persist(); render(); } }; });
     if (document.getElementById('admChatSend')) document.getElementById('admChatSend').onclick = () => {
       const q = d.queries.find((x) => x.id === st.selectedQueryId);
       const txt = document.getElementById('admChatInp').value.trim();
       if (!q || !txt) return;
-      q.messages.push({ id: `m-${Date.now()}`, senderId: user.id, senderName: user.name, role: 'admin', text: txt, time: 'Just now' });
-      q.unreadByUser = true;
-      S.notify('customer', q.customerId, 'Admin Replied to Query', `${q.title}: ${txt}`);
+      q.messages.push({ id: `m-${Date.now()}`, senderId: st.userId, senderName: 'Administrator', role: 'admin', text: txt, time: 'Just now' });
+      S.notify('customer', q.customerId, 'Admin Replied', `${q.title}: ${txt}`);
       S.persist(); render();
     };
-    if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-backup.json', JSON.stringify(d, null, 2), 'application/json');
+    if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-project-backup.json', JSON.stringify(d, null, 2), 'application/json');
     if (document.getElementById('resetDemoBtn')) document.getElementById('resetDemoBtn').onclick = () => { S.resetDemo(); S.toast('Demo data reset'); render(); };
   }
 
-  window.AdminPortal = { ADMIN_SIDEBAR, ADMIN_MOBILE_FOOTER, renderTimeline, renderAdminPage, bindAdminEvents };
+  window.AdminPortal = { ADMIN_SIDEBAR, ADMIN_MOBILE_FOOTER, renderTimeline, renderProjectDocsWorkspace, downloadProjectZip, renderAdminPage, bindAdminEvents };
 })();
