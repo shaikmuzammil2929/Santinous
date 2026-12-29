@@ -17,7 +17,7 @@
     ['projects', M.I('projects'), 'My Projects'],
     ['attendance', M.I('attendance'), 'Attendance'],
     ['meetings', M.I('schedule'), 'Meetings'],
-    ['documents', M.I('documents'), 'Documents'],
+    ['approvals', M.I('approvals'), 'Approvals'],
   ];
 
   function renderEmployeePage(user) {
@@ -74,15 +74,40 @@
         </div>
 
         <div class="card">
-          <div class="card-title-row"><h3 class="card-title">Recent Project Updates</h3><button type="button" class="link-btn" data-go="projects">My Projects ›</button></div>
+          <div class="card-title-row"><h3 class="card-title">My Submitted Updates (${myUpdates.length})</h3><button type="button" class="link-btn" data-go="projects">My Projects ›</button></div>
           <div class="list-stack">
-            ${myUpdates.slice(0, 3).map((u) => `
-              <div class="list-row">
-                <div class="row-icon">${M.I('approvals', 16)}</div>
-                <div style="flex:1;"><strong>${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${u.date} • ${u.remarks}</div></div>
-                <span class="status-pill ${u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : 'st-amber'}">${u.status}</span>
-              </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No project updates submitted yet.</div>'}
+            ${myUpdates.map((u) => {
+              const pillCls = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : u.status === 'Modification Requested' ? 'st-blue' : 'st-amber';
+              return `
+                <div class="list-row" style="flex-wrap:wrap;">
+                  <div class="row-icon">${M.I('approvals', 16)}</div>
+                  <div style="flex:1;min-width:180px;">
+                    <strong>${u.title}</strong>
+                    <div style="font-size:11.5px;color:var(--text-500);">${u.date} ${u.time || ''} • ${u.remarks}</div>
+                    ${u.adminRemarks ? `<div style="font-size:11.5px;color:#1d4ed8;margin-top:3px;"><strong>Reviewer Feedback:</strong> ${u.adminRemarks}</div>` : ''}
+                  </div>
+                  <span class="status-pill ${pillCls}">${u.status}</span>
+                  ${u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Revise & Resubmit</button>` : ''}
+                </div>`;
+            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No project updates submitted yet.</div>'}
           </div>
+        </div>`;
+    }
+
+    if (st.page === 'approvals') {
+      return `
+        <div class="page-head"><h1 class="page-title">My Update Submissions (${myUpdates.length})</h1></div>
+        <div class="list-stack">
+          ${myUpdates.map((u) => {
+            const pillCls = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : u.status === 'Modification Requested' ? 'st-blue' : 'st-amber';
+            return `
+              <div class="card">
+                <div class="card-title-row"><strong>${u.title}</strong><span class="status-pill ${pillCls}">${u.status}</span></div>
+                <div style="font-size:12.5px;color:var(--text-700);margin-bottom:6px;">${u.remarks}</div>
+                ${u.adminRemarks ? `<div style="font-size:12px;background:#eff6ff;color:#1d4ed8;padding:8px;border-radius:8px;margin-bottom:8px;"><strong>Reviewer Comment:</strong> ${u.adminRemarks}</div>` : ''}
+                ${u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Revise & Resubmit</button>` : ''}
+              </div>`;
+          }).join('') || '<div class="card">No submissions yet.</div>'}
         </div>`;
     }
 
@@ -281,6 +306,7 @@
     const st = S.state;
     const d = st.data;
     document.querySelectorAll('[data-emp-proj]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.empProj; st.page = 'projectDetail'; render(); }; });
+    document.querySelectorAll('[data-resub-upd]').forEach((el) => { el.onclick = () => { st.modal = { type: 'resubmitUpdate', updateId: el.dataset.resubUpd }; render(); }; });
     document.querySelectorAll('[data-dl-ed]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlEd, `File: ${el.dataset.dlEd}`); });
     document.querySelectorAll('[data-pick-eq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickEq; render(); }; });
     if (document.getElementById('empChatSend')) document.getElementById('empChatSend').onclick = () => {

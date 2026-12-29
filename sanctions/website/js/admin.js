@@ -3,16 +3,16 @@
   const M = window.SanctionsMedia;
 
   const ADMIN_SIDEBAR = [
-    ['dashboard', M.I('dashboard'), 'Dashboard'],
-    ['projects', M.I('projects'), 'All Projects'],
+    ['dashboard', M.I('dashboard'), 'Home'],
+    ['projects', M.I('projects'), 'Projects'],
     ['customers', M.I('customers'), 'Customers'],
-    ['approvals', M.I('approvals'), 'Update Approvals'],
     ['employees', M.I('employees'), 'Employees'],
+    ['documents', M.I('documents'), 'Documents & Drawings'],
+    ['approvals', M.I('approvals'), 'Tasks Approval'],
     ['meetings', M.I('schedule'), 'Meetings'],
     ['payments', M.I('payments'), 'Payments'],
     ['accounts', M.I('accounts'), 'Accounts'],
     ['attendance', M.I('attendance'), 'Attendance'],
-    ['documents', M.I('documents'), 'Documents & Drawings'],
     ['queries', M.I('queries'), 'Queries'],
     ['settings', M.I('settings'), 'Settings'],
   ];
@@ -20,7 +20,7 @@
   const ADMIN_MOBILE_FOOTER = [
     ['dashboard', M.I('dashboard'), 'Home'],
     ['projects', M.I('projects'), 'Projects'],
-    ['documents', M.I('documents'), 'Docs'],
+    ['approvals', M.I('approvals'), 'Approvals'],
     ['employees', M.I('employees'), 'Employees'],
     ['customers', M.I('customers'), 'Customers'],
   ];
@@ -145,9 +145,7 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-primary btn-sm" id="dlAllDocsBtn">${M.I('download', 14)} Download All Documents</button>
-          <button type="button" class="btn-primary btn-sm" id="dlAllDrwsBtn">${M.I('download', 14)} Download All Drawings</button>
-          <button type="button" class="chip active" id="dlCompleteZipBtn">${M.I('download', 14)} Download Complete Project Files (ZIP)</button>
+          <button type="button" class="btn-primary btn-sm" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button>
         </div>
       </div>
 
@@ -230,7 +228,7 @@
       return `
         <div class="page-head">
           <h1 class="page-title">Sanctions Project — Admin Dashboard</h1>
-          <span class="chip">${M.I('schedule', 14)} Live Overview</span>
+          <button type="button" class="btn-primary btn-sm hanging-action" data-go="approvals">${M.I('approvals', 15)} Tasks Approval</button>
         </div>
 
         <div class="kpi-grid-4">
@@ -301,30 +299,26 @@
         </div>
         <div class="search-bar">${M.I('search', 16)}<input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
         <div class="chips-scroll">${cats.map((c) => `<button type="button" class="chip ${st.allProjectsFilter === c ? 'active' : ''}" data-pf="${c}">${c}</button>`).join('')}</div>
-        <div class="grid-3">
+        <div class="list-stack">
           ${list.map((p) => {
             const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
-            const emps = (p.employeeIds || []).map((eid) => d.users.find((u) => u.id === eid)?.name).filter(Boolean).join(', ');
             return `
-              <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;gap:12px;align-items:center;">
+              <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
                   ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, category: p.type, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
-                  <div style="flex:1;min-width:0;">
-                    <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div>
-                    <strong style="font-size:14.5px;">${p.title}</strong>
-                    <div style="font-size:11.5px;color:var(--text-500);">Client: <strong>${client?.name || 'Client'}</strong></div>
+                  <div style="flex:1;min-width:200px;">
+                    <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
+                    <strong style="font-size:15.5px;">${p.title}</strong>
+                    <div style="font-size:12px;color:var(--text-500);">Client: <strong>${client?.name || 'Client'}</strong> • 📍 ${p.location}</div>
+                    <div style="font-size:12.5px;color:var(--text-700);margin-top:3px;">${p.description}</div>
                   </div>
-                </div>
-                <div style="font-size:11.5px;color:var(--text-500);">
-                  Team: ${emps || 'Unassigned'}<br>
-                  Value: <strong>${S.inr(p.value)}</strong> • Created: ${p.createdDate}
-                </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;">
-                  <span>Progress: <strong>${p.progress}%</strong></span>
                   <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
-                <button type="button" class="btn-primary btn-sm" style="width:100%;margin-top:4px;" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:12px;color:var(--text-500);">Progress: <strong>${p.progress}%</strong> • Value: <strong>${S.inr(p.value)}</strong></span>
+                  <button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
+                </div>
               </div>`;
           }).join('')}
         </div>`;
@@ -373,46 +367,27 @@
     if (st.page === 'projectDocsWorkspace') return renderProjectDocsWorkspace(user);
 
     if (st.page === 'documents') {
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
       const q = (st.docSearch || '').toLowerCase().trim();
-
       const filteredProjects = d.projects.filter((p) => {
         const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
         const pDocs = d.documents.filter((x) => x.projectId === p.id);
         const matchesStatus = st.docStatusFilter === 'All' || p.status === st.docStatusFilter;
-
-        let matchesDate = true;
-        const dates = pDocs.map((x) => x.uploadDate).concat(p.createdDate ? [p.createdDate] : []);
-        const latestDate = dates.sort().slice(-1)[0] || '';
-        if (st.docDateFilter === 'Today') matchesDate = dates.includes(todayIso);
-        else if (st.docDateFilter === 'Yesterday') matchesDate = dates.includes(yestIso);
-        else if (st.docDateFilter === 'Recent' || st.docDateFilter === 'Latest') {
-          matchesDate = latestDate >= yestIso || pDocs.length > 0;
-        }
-
         const hay = [
           p.title, p.id, p.description, client?.name || '',
-          ...pDocs.map((x) => `${x.name} ${x.drawingNumber || ''} ${x.type}`),
+          ...pDocs.map((x) => `${x.name} ${x.drawingNumber || ''} ${x.type} ${x.uploadedBy}`),
         ].join(' ').toLowerCase();
-        const matchesSearch = !q || hay.includes(q);
-        return matchesStatus && matchesDate && matchesSearch;
+        return matchesStatus && (!q || hay.includes(q));
       });
 
       return `
         <div class="page-head"><h1 class="page-title">Documents & Drawings</h1></div>
-        <div class="search-bar">${M.I('search', 16)}<input id="docSearchInp" value="${st.docSearch}" placeholder="Search Projects, Clients, Documents or Drawings" /></div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-          <div class="chips-scroll" style="margin:0;">
-            <span style="font-size:12px;font-weight:700;color:var(--text-500);align-self:center;">Date:</span>
-            ${['All', 'Today', 'Yesterday', 'Latest', 'Recent'].map((df) => `<button type="button" class="chip ${st.docDateFilter === df ? 'active' : ''}" data-ddf="${df}">${df}</button>`).join('')}
-          </div>
-          <div class="chips-scroll" style="margin:0;">
-            <span style="font-size:12px;font-weight:700;color:var(--text-500);align-self:center;">Status:</span>
-            ${['All', 'Pending', 'Ongoing', 'Completed', 'On Hold'].map((sf) => `<button type="button" class="chip ${st.docStatusFilter === sf ? 'active' : ''}" data-dsf="${sf}">${sf}</button>`).join('')}
-          </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+          <div class="search-bar" style="flex:1;min-width:220px;margin-bottom:0;">${M.I('search', 16)}<input id="docSearchInp" value="${st.docSearch}" placeholder="Search Projects, Documents or Drawings" /></div>
+          <select id="docStatusSelect" class="chip" style="height:42px;border-radius:12px;padding:0 12px;">
+            ${['All', 'Pending', 'Ongoing', 'Completed', 'On Hold'].map((sf) => `<option value="${sf}" ${st.docStatusFilter === sf ? 'selected' : ''}>${sf}</option>`).join('')}
+          </select>
         </div>
-        <div class="grid-3">
+        <div class="list-stack">
           ${filteredProjects.map((p) => {
             const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
             const pDocs = d.documents.filter((x) => x.projectId === p.id && x.kind === 'document');
@@ -420,25 +395,26 @@
             const allFiles = [...pDocs, ...pDrws].sort((a, b) => (b.uploadDate || '').localeCompare(a.uploadDate || ''));
             const last = allFiles[0];
             return `
-              <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <div>
                     <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
-                    <strong style="font-size:15px;">${p.title}</strong>
+                    <strong style="font-size:15.5px;">${p.title}</strong>
                   </div>
                   <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
                 </div>
-                <div style="font-size:12px;color:var(--text-500);">
-                  Client: <strong>${client?.name || 'Client'}</strong><br>
-                  ${p.description}
+                <div style="font-size:12.5px;color:var(--text-500);">
+                  Client: <strong>${client?.name || 'Client'}</strong> • ${p.description}
                 </div>
-                <div style="font-size:12px;color:var(--text-700);background:#f8fafc;padding:8px;border-radius:8px;border:1px solid var(--border);">
-                  Documents: <strong>${pDocs.length}</strong> • Drawings: <strong>${pDrws.length}</strong><br>
-                  Last Submission: <strong>${last?.uploadDate || '—'}</strong> • By: <strong>${last?.uploadedBy || '—'}</strong>
+                <div style="font-size:12px;color:var(--text-700);background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                  <span>Documents: <strong>${pDocs.length}</strong> • Drawings: <strong>${pDrws.length}</strong></span>
+                  <span>Submitted By: <strong>${last?.uploadedBy || '—'}</strong></span>
                 </div>
-                <button type="button" class="btn-primary btn-sm" style="width:100%;" data-view-docs-ws="${p.id}">${M.I('documents', 14)} View Documents</button>
+                <div>
+                  <button type="button" class="btn-primary btn-sm" data-view-docs-ws="${p.id}">${M.I('documents', 14)} View Documents</button>
+                </div>
               </div>`;
-          }).join('') || '<div class="card">No projects match your search or filters.</div>'}
+          }).join('') || '<div class="card">No projects match your search or filter.</div>'}
         </div>`;
     }
 
@@ -647,31 +623,85 @@
     }
 
     if (st.page === 'approvals') {
+      const q = (st.approvalSearch || '').toLowerCase().trim();
+      const subs = d.updateApprovals.filter((u) => {
+        const pr = d.projects.find((p) => p.id === u.projectId);
+        const client = pr ? d.users.find((x) => (pr.customerIds || []).includes(x.id)) : null;
+        const matchesStatus = st.approvalFilter === 'All' || u.status === st.approvalFilter;
+        const hay = `${pr?.title || ''} ${pr?.id || ''} ${u.submittedBy || ''} ${client?.name || ''} ${u.title || ''}`.toLowerCase();
+        return matchesStatus && (!q || hay.includes(q));
+      });
       return `
-        <div class="page-head"><h1 class="page-title">Update Approvals</h1></div>
-        <div class="card">
-          <h3 class="card-title" style="margin-bottom:10px;">Project Approval Stages</h3>
-          <div class="list-stack">
-            ${d.projects.map((p) => `
-              <div class="list-row" style="flex-wrap:wrap;">
-                <div style="flex:1;min-width:200px;"><strong>${p.title} (${p.id})</strong></div>
-                <select class="chip" data-upd-proj-stage="${p.id}">
-                  ${S.APPROVAL_STAGES.map((stg, idx) => `<option value="${idx}" ${p.approvalStageIndex === idx ? 'selected' : ''}>${idx + 1}. ${stg}</option>`).join('')}
-                </select>
-              </div>`).join('')}
-          </div>
+        <div class="page-head"><h1 class="page-title">TASKS APPROVAL</h1></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+          <div class="search-bar" style="flex:1;min-width:220px;margin-bottom:0;">${M.I('search', 16)}<input id="appSearchInp" value="${st.approvalSearch}" placeholder="Search by Project, Employee, Customer or Submission Title..." /></div>
+          <select id="appFilterSelect" class="chip" style="height:42px;border-radius:12px;padding:0 12px;">
+            ${['All', 'Pending', 'Approved', 'Rejected', 'Modification Requested'].map((f) => `<option value="${f}" ${st.approvalFilter === f ? 'selected' : ''}>${f}</option>`).join('')}
+          </select>
+        </div>
+        <div class="list-stack">
+          ${subs.map((u) => {
+            const pr = d.projects.find((p) => p.id === u.projectId);
+            const pillCls = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : u.status === 'Modification Requested' ? 'st-blue' : 'st-amber';
+            return `
+              <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:11.5px;color:var(--green-700);font-weight:700;">Latest Update from: ${u.submittedBy} • ${u.submissionType || 'Update'}</div>
+                    <strong style="font-size:15.5px;">${u.title}</strong>
+                    <div style="font-size:12px;color:var(--text-500);">Project: <strong>${pr?.title || u.projectId}</strong> (${u.projectId}) • Submitted: ${u.date} ${u.time || ''}</div>
+                  </div>
+                  <span class="status-pill ${pillCls}">${u.status}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-700);">${u.remarks}</div>
+                ${(u.attachedFiles || []).length ? `<div style="font-size:12px;color:var(--text-500);">📎 Files: ${(u.attachedFiles || []).join(', ')}</div>` : ''}
+                <div>
+                  <button type="button" class="btn-primary btn-sm" data-view-sub="${u.id}">View Submission ›</button>
+                </div>
+              </div>`;
+          }).join('') || '<div class="card">No submissions match your search or filter.</div>'}
+        </div>`;
+    }
+
+    if (st.page === 'submissionDetail') {
+      const u = d.updateApprovals.find((x) => x.id === st.selectedSubmissionId) || d.updateApprovals[0];
+      if (!u) return '<div class="card">Submission not found.</div>';
+      const pr = d.projects.find((p) => p.id === u.projectId);
+      const pDocs = d.documents.filter((doc) => doc.projectId === u.projectId && doc.kind === 'document');
+      const pDrws = d.documents.filter((doc) => doc.projectId === u.projectId && doc.kind === 'drawing');
+      const pVisits = d.siteVisits.filter((v) => v.projectId === u.projectId);
+      const pillCls = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : u.status === 'Modification Requested' ? 'st-blue' : 'st-amber';
+
+      return `
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="approvals">← Back to Tasks Approval</button><h1 class="page-title">Submission Details</h1></div>
+          <span class="status-pill ${pillCls}">${u.status}</span>
         </div>
         <div class="card">
-          <h3 class="card-title" style="margin-bottom:10px;">Employee Update Submissions</h3>
-          <div class="chips-scroll">${['Pending', 'Approved', 'Rejected'].map((f) => `<button type="button" class="chip ${st.approvalFilter === f ? 'active' : ''}" data-af="${f}">${f} (${d.updateApprovals.filter((x) => x.status === f).length})</button>`).join('')}</div>
-          <div class="list-stack">
-            ${d.updateApprovals.filter((x) => x.status === st.approvalFilter).map((u) => `
-              <div class="list-row">
-                <div class="row-icon">${M.I('approvals', 16)}</div>
-                <div style="flex:1;min-width:0;"><strong>${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">By ${u.submittedBy} • ${u.date} • ${u.progress}%</div></div>
-                <span class="status-pill ${u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' ? 'st-red' : 'st-amber'}">${u.status}</span>
-                ${u.status === 'Pending' ? `<button type="button" class="btn-primary btn-sm" data-open-review="${u.id}">Review</button>` : ''}
-              </div>`).join('') || 'No submissions.'}
+          <h3 class="card-title" style="margin-bottom:6px;">${u.title}</h3>
+          <p style="font-size:13px;margin:4px 0;"><strong>Project:</strong> ${pr?.title || u.projectId} (${u.projectId}) • <strong>Submitted By:</strong> ${u.submittedBy} (${u.date} ${u.time || ''})</p>
+          <p style="font-size:13px;margin:4px 0;"><strong>Submission Description:</strong> ${u.remarks}</p>
+          ${u.reviewerName ? `<p style="font-size:12.5px;color:var(--text-500);margin:4px 0;">Reviewed by <strong>${u.reviewerName}</strong> at ${u.reviewedAt}</p>` : ''}
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Documents (${pDocs.length})</h3><div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><button type="button" class="chip" data-dl-file="${doc.name}">Download</button></div>`).join('') || 'No documents.'}</div></div>
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Drawings (${pDrws.length})</h3><div class="list-stack">${pDrws.map((drw) => `<div class="list-row"><strong style="flex:1;">${drw.name} (${drw.drawingNumber || ''})</strong><button type="button" class="chip" data-dl-file="${drw.name}">Download</button></div>`).join('') || 'No drawings.'}</div></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:8px;">Site Visit Details (${pVisits.length})</h3>
+          <div class="list-stack">${pVisits.map((v) => `<div class="list-row"><div style="flex:1;"><strong>${v.submittedBy}</strong> (${v.date} ${v.time})<div style="font-size:12px;color:var(--text-500);">${v.notes}</div></div></div>`).join('') || 'No site visits recorded.'}</div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Previous Comments</h3><div class="list-stack">${(u.comments || []).map((c) => `<div class="list-row"><div style="flex:1;"><strong>${c.by} (${c.role})</strong><div>${c.text}</div></div><span style="font-size:11px;color:var(--text-400);">${c.time}</span></div>`).join('') || 'No comments yet.'}</div></div>
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Submission History</h3><div class="list-stack">${(u.history || []).map((h) => `<div class="list-row"><strong style="flex:1;">${h.action} (${h.by})</strong><span style="font-size:11px;color:var(--text-400);">${h.time}</span></div>`).join('') || 'Submitted'}</div></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:8px;">Review Decision</h3>
+          <textarea id="subReviewNote" class="textarea-box" placeholder="Enter rejection reason or modification instructions (required for Reject / Request Modification)..." style="margin-bottom:10px;">${u.adminRemarks || ''}</textarea>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="subApproveBtn" class="btn-primary" style="flex:1;">Approve</button>
+            <button type="button" id="subRejectBtn" class="btn-outline btn-danger" style="flex:1;">Reject</button>
+            <button type="button" id="subModBtn" class="btn-outline" style="flex:1;border-color:#2563eb;color:#1d4ed8;">Request Modification</button>
           </div>
         </div>`;
     }
@@ -760,31 +790,61 @@
     const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
     const cust = d.users.find((u) => p.customerIds.includes(u.id));
     const emps = (p.employeeIds || []).map((eid) => d.users.find((u) => u.id === eid)).filter(Boolean);
-    const pPay = d.payments.filter((x) => x.projectId === p.id && x.status === 'Paid').reduce((s, x) => s + Number(x.amount || 0), 0);
+    const pDocs = d.documents.filter((x) => x.projectId === p.id);
+    const pVisits = d.siteVisits.filter((x) => x.projectId === p.id);
+    const pComms = d.queries.filter((x) => x.projectId === p.id);
+    const pLogs = d.activities.filter((x) => x.projectId === p.id);
     const isOnHold = p.status === 'On Hold';
 
     return `
       <div class="page-head">
         <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <select class="chip" id="wsStatusSelect">
-            ${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}
-          </select>
-          ${isOnHold
-            ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>`
-            : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
+          <select class="chip" id="wsStatusSelect">${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}</select>
+          ${isOnHold ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>` : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
         </div>
       </div>
+
       <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Project Tracking</h3>
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
           ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
           <div style="flex:1;min-width:0;"><div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div><div style="font-size:13px;color:var(--text-700);">${p.description}</div><div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div></div>
         </div>
         ${renderTimeline(p.approvalStageIndex || 0, isOnHold)}
       </div>
-      <div class="grid-2">
-        <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Customer & Team</h3><p style="font-size:13px;"><strong>Customer:</strong> ${cust?.name || ''} (${cust?.phone || ''})<br><strong>Employees:</strong> ${emps.map((e) => e.name).join(', ') || 'None'}</p><button type="button" class="btn-primary btn-sm" data-view-docs-ws="${p.id}">View Documents & Drawings</button></div>
-        <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Payment Info</h3><p style="font-size:13px;"><strong>Total:</strong> ${S.inr(p.value)} • <strong style="color:#15803d;">Paid:</strong> ${S.inr(pPay)} • <strong style="color:#b91c1c;">Pending:</strong> ${S.inr(Math.max(0, p.value - pPay))}</p></div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Customer Details</h3>
+        <p style="font-size:13px;margin:0;"><strong>${cust?.name || 'Client'}</strong> (${cust?.customerCode || ''}) • 📱 ${cust?.phone || ''} • 📧 ${cust?.email || ''}</p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Assigned Team (${emps.length})</h3>
+        <div class="list-stack">${emps.map((e) => `<div class="list-row"><strong style="flex:1;">${e.name}</strong><span style="font-size:12px;color:var(--text-500);">${e.designation} • ${e.workMode || 'Office'}</span></div>`).join('') || 'No employees assigned.'}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row"><h3 class="card-title">Documents & Drawings (${pDocs.length})</h3><button type="button" class="btn-primary btn-sm" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button></div>
+        <div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><span class="status-pill st-blue">${doc.kind}</span><button type="button" class="chip" data-prev-file="${doc.id}">View</button><button type="button" class="chip" data-dl-file="${doc.name}">Download</button></div>`).join('') || 'No documents or drawings yet.'}</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Site Visits (${pVisits.length})</h3>
+        <div class="list-stack">${pVisits.map((v) => `<div class="list-row"><div style="flex:1;"><strong>${v.submittedBy}</strong> • ${v.date} ${v.time}<div style="font-size:12px;color:var(--text-500);">${v.notes}</div></div></div>`).join('') || 'No site visits recorded.'}</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Communication History (${pComms.length})</h3>
+        <div class="list-stack">${pComms.flatMap((q) => (q.messages || []).map((m) => `<div class="list-row"><div style="flex:1;"><strong>${m.senderName}</strong>: ${m.text}</div><span style="font-size:11px;color:var(--text-400);">${m.time}</span></div>`)).join('') || 'No communication history.'}</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Project History</h3>
+        <div class="list-stack">
+          ${(p.statusHistory || []).map((h) => `<div class="list-row"><strong style="flex:1;">Status → ${h.status} (${h.by})</strong><span style="font-size:11px;color:var(--text-400);">${h.date}</span></div>`).join('')}
+          ${pLogs.map((l) => `<div class="list-row"><span style="flex:1;">${l.text}</span><span style="font-size:11px;color:var(--text-400);">${l.date} ${l.time}</span></div>`).join('')}
+        </div>
       </div>`;
   }
 
@@ -811,8 +871,34 @@
     document.querySelectorAll('[data-cflt]').forEach((el) => { el.onclick = () => { st.customerFilter = el.dataset.cflt; render(); }; });
 
     if (document.getElementById('docSearchInp')) document.getElementById('docSearchInp').oninput = (e) => { st.docSearch = e.target.value; render(); };
-    document.querySelectorAll('[data-ddf]').forEach((el) => { el.onclick = () => { st.docDateFilter = el.dataset.ddf; render(); }; });
-    document.querySelectorAll('[data-dsf]').forEach((el) => { el.onclick = () => { st.docStatusFilter = el.dataset.dsf; render(); }; });
+    if (document.getElementById('docStatusSelect')) document.getElementById('docStatusSelect').onchange = (e) => { st.docStatusFilter = e.target.value; render(); };
+    if (document.getElementById('appSearchInp')) document.getElementById('appSearchInp').oninput = (e) => { st.approvalSearch = e.target.value; render(); };
+    if (document.getElementById('appFilterSelect')) document.getElementById('appFilterSelect').onchange = (e) => { st.approvalFilter = e.target.value; render(); };
+    document.querySelectorAll('[data-view-sub]').forEach((el) => { el.onclick = () => { st.selectedSubmissionId = el.dataset.viewSub; st.page = 'submissionDetail'; render(); }; });
+
+    const handleSubmissionDecision = (decision) => {
+      const u = d.updateApprovals.find((x) => x.id === st.selectedSubmissionId);
+      if (!u) return;
+      const note = (document.getElementById('subReviewNote')?.value || '').trim();
+      if ((decision === 'Rejected' || decision === 'Modification Requested') && !note) {
+        return S.toast(`Please enter a ${decision === 'Rejected' ? 'rejection reason' : 'modification instruction'}.`);
+      }
+      const nowStr = new Date().toLocaleString();
+      u.status = decision;
+      u.reviewerName = 'Administrator';
+      u.reviewedAt = nowStr;
+      u.adminRemarks = note || 'Approved by Administrator';
+      u.comments = u.comments || [];
+      if (note) u.comments.push({ by: 'Administrator', role: 'admin', text: note, time: nowStr });
+      u.history = u.history || [];
+      u.history.push({ action: decision, by: 'Administrator', time: nowStr });
+      S.notify(u.submittedByRole || 'employee', u.employeeId, `Submission ${decision}`, `${u.title}: ${u.adminRemarks}`);
+      S.log(`Submission "${u.title}" marked ${decision} by Administrator`, u.projectId);
+      S.persist(); S.toast(`Submission ${decision}!`); render();
+    };
+    if (document.getElementById('subApproveBtn')) document.getElementById('subApproveBtn').onclick = () => handleSubmissionDecision('Approved');
+    if (document.getElementById('subRejectBtn')) document.getElementById('subRejectBtn').onclick = () => handleSubmissionDecision('Rejected');
+    if (document.getElementById('subModBtn')) document.getElementById('subModBtn').onclick = () => handleSubmissionDecision('Modification Requested');
 
     if (document.getElementById('cpEmpFilterInp')) document.getElementById('cpEmpFilterInp').oninput = (e) => {
       const q = e.target.value.toLowerCase();

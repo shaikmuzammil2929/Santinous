@@ -145,8 +145,37 @@
     ];
 
     const updateApprovals = [
-      { id: 'upd-1', projectId: 'PRJ-2025-001', title: 'Site Inspection – Update Submitted', stageIndex: 6, stage: 'Approval Processing', prevStatus: 'Ongoing (60%)', proposedStatus: 'Ongoing (75%)', progress: 75, submittedBy: 'Arjun', employeeId: 'emp-1', date: todayIso, remarks: 'Site verification completed. Measurements match approved plan.', photo: SITE_PHOTO, status: 'Pending', adminRemarks: '' },
-      { id: 'upd-2', projectId: 'PRJ-2025-002', title: 'Floor Plan Revision – Update Submitted', stageIndex: 3, stage: 'Under Review', prevStatus: 'Pending (35%)', proposedStatus: 'Ongoing (45%)', progress: 45, submittedBy: 'Priya Sharma', employeeId: 'emp-2', date: yestIso, remarks: 'Revised commercial floor plan setbacks and fire exit.', photo: SITE_PHOTO, status: 'Pending', adminRemarks: '' },
+      {
+        id: 'upd-1', projectId: 'PRJ-2025-001', submissionType: 'Document',
+        title: 'Site Verification & Municipal Receipt',
+        submittedByRole: 'employee', submittedBy: 'Arjun', employeeId: 'emp-1',
+        date: todayIso, time: '10:30 AM',
+        remarks: 'Site verification completed. Measurements match approved plan.',
+        attachedFiles: ['Site_Visit_Measurements_01.pdf', 'Municipal_Receipt.pdf'],
+        photo: SITE_PHOTO, status: 'Pending',
+        reviewerName: '', reviewedAt: '', adminRemarks: '',
+        comments: [{ by: 'Arjun', role: 'employee', text: 'Uploaded site measurements and receipt for review.', time: `${todayIso} 10:30 AM` }],
+        history: [{ action: 'Submitted', by: 'Arjun', time: `${todayIso} 10:30 AM` }],
+      },
+      {
+        id: 'upd-2', projectId: 'PRJ-2025-002', submissionType: 'Drawing',
+        title: 'Commercial Floor Plan Revision (DRW-E-301)',
+        submittedByRole: 'employee', submittedBy: 'Priya Sharma', employeeId: 'emp-2',
+        date: yestIso, time: '03:15 PM',
+        remarks: 'Revised commercial floor plan setbacks and fire exit.',
+        attachedFiles: ['Commercial_Elevation_3D.png'],
+        photo: SITE_PHOTO, status: 'Modification Requested',
+        reviewerName: 'Administrator', reviewedAt: `${yestIso} 05:00 PM`,
+        adminRemarks: 'Please add 1.5m staircase width dimension on Ground Floor sheet.',
+        comments: [
+          { by: 'Priya Sharma', role: 'employee', text: 'Submitted revised elevation and floor plan.', time: `${yestIso} 03:15 PM` },
+          { by: 'Administrator', role: 'admin', text: 'Please add 1.5m staircase width dimension on Ground Floor sheet.', time: `${yestIso} 05:00 PM` },
+        ],
+        history: [
+          { action: 'Submitted', by: 'Priya Sharma', time: `${yestIso} 03:15 PM` },
+          { action: 'Modification Requested', by: 'Administrator', time: `${yestIso} 05:00 PM` },
+        ],
+      },
     ];
 
     const documents = [
@@ -241,12 +270,13 @@
       customerFilter: 'All',
       empSearch: '',
       docSearch: '',
-      docDateFilter: 'All',
       docStatusFilter: 'All',
+      approvalSearch: '',
+      approvalFilter: 'All',
+      selectedSubmissionId: 'upd-1',
       attDateFilter: '',
       attEmpFilter: 'All',
       attModeFilter: 'All',
-      approvalFilter: 'Pending',
       selectedQueryId: 'q-1',
       meetingFilter: 'All',
       drawerOpen: false,

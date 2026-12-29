@@ -249,10 +249,25 @@
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Submit Project Update</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><select id="suStage">${S.APPROVAL_STAGES.map((s, i) => `<option value="${i}">${i + 1}. ${s}</option>`).join('')}</select></div>
-          <div class="input-group"><input id="suPct" type="number" value="80" placeholder="Progress %" /></div>
+          <div class="input-group"><input id="suTitle" placeholder="Submission Title *" /></div>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="suType"><option>Document</option><option>Drawing</option><option>Site Visit</option></select></div>
+            <div class="input-group"><input id="suFile" placeholder="Attached File Name (e.g. Plan_v2.pdf)" /></div>
+          </div>
           <textarea id="suRem" class="textarea-box" placeholder="Describe completed work..." style="margin-bottom:10px;"></textarea>
-          <button type="button" id="mSaveBtn" class="btn-primary">Submit for Admin Approval</button>
+          <button type="button" id="mSaveBtn" class="btn-primary">Submit for Tasks Approval</button>
+        </div></div>`;
+    }
+
+    if (typeof m === 'object' && m.type === 'resubmitUpdate') {
+      const u = d.updateApprovals.find((x) => x.id === m.updateId); if (!u) return '';
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Revise & Resubmit</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div style="font-size:12px;background:#eff6ff;color:#1d4ed8;padding:8px;border-radius:8px;margin-bottom:10px;"><strong>Reviewer Instructions:</strong> ${u.adminRemarks}</div>
+          <div class="input-group"><input id="rsFile" value="${(u.attachedFiles || [])[0] || ''}" placeholder="Updated File Name" /></div>
+          <textarea id="rsRem" class="textarea-box" style="margin-bottom:10px;">${u.remarks}</textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Resubmit Update</button>
         </div></div>`;
     }
 
@@ -584,14 +599,46 @@
         S.log(`${m === 'empUploadDrw' ? 'Drawing' : 'Document'} ${name} uploaded by ${user.name}`, pr.id);
       } else if (m === 'empSubmitUpdate') {
         const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
-        const sIdx = Number(document.getElementById('suStage').value);
+        const title = document.getElementById('suTitle').value.trim() || 'Project Update';
+        const subType = document.getElementById('suType').value;
+        const fileName = document.getElementById('suFile').value.trim();
+        const rem = document.getElementById('suRem').value.trim();
+        const now = new Date();
+        const dateStr = now.toISOString().slice(0, 10);
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (fileName) {
+          d.documents.unshift({
+            id: `doc-${Date.now()}`, projectId: pr.id, customerId: pr.customerIds[0],
+            kind: subType === 'Drawing' ? 'drawing' : 'document', name: fileName,
+            type: subType, description: rem, uploadedBy: user.name,
+            uploadDate: dateStr, uploadTime: timeStr, customerVisible: true,
+          });
+        }
         d.updateApprovals.unshift({
-          id: `upd-${Date.now()}`, projectId: pr.id, title: `${S.APPROVAL_STAGES[sIdx]} – Update`,
-          stageIndex: sIdx, stage: S.APPROVAL_STAGES[sIdx], prevStatus: pr.status, proposedStatus: `${document.getElementById('suPct').value}%`,
-          progress: Number(document.getElementById('suPct').value || 50), submittedBy: user.name, employeeId: user.id,
-          date: new Date().toISOString().slice(0, 10), remarks: document.getElementById('suRem').value, photo: S.SITE_PHOTO, status: 'Pending',
+          id: `upd-${Date.now()}`, projectId: pr.id, submissionType: subType, title,
+          submittedByRole: user.role, submittedBy: user.name, employeeId: user.id,
+          date: dateStr, time: timeStr, remarks: rem,
+          attachedFiles: fileName ? [fileName] : [], photo: S.SITE_PHOTO, status: 'Pending',
+          reviewerName: '', reviewedAt: '', adminRemarks: '',
+          comments: [{ by: user.name, role: user.role, text: rem || title, time: `${dateStr} ${timeStr}` }],
+          history: [{ action: 'Submitted', by: user.name, time: `${dateStr} ${timeStr}` }],
         });
-        S.notify('admin', null, 'Project Update Submitted', `${user.name} submitted an update for ${pr.title}.`);
+        S.notify('admin', null, 'New Task Approval Submission', `${user.name} submitted "${title}" for ${pr.title}.`);
+        S.log(`Submission "${title}" by ${user.name}`, pr.id);
+      } else if (typeof m === 'object' && m.type === 'resubmitUpdate') {
+        const u = d.updateApprovals.find((x) => x.id === m.updateId);
+        if (u) {
+          const nowStr = new Date().toLocaleString();
+          const newFile = document.getElementById('rsFile').value.trim();
+          u.remarks = document.getElementById('rsRem').value.trim();
+          if (newFile) u.attachedFiles = [newFile];
+          u.status = 'Pending';
+          u.comments = u.comments || [];
+          u.comments.push({ by: user.name, role: user.role, text: `Resubmitted: ${u.remarks}`, time: nowStr });
+          u.history = u.history || [];
+          u.history.push({ action: 'Resubmitted', by: user.name, time: nowStr });
+          S.notify('admin', null, 'Update Resubmitted', `${user.name} resubmitted "${u.title}".`);
+        }
       } else if (m === 'raiseQuery') {
         const title = document.getElementById('rqTitle').value.trim(); if (!title) return S.toast('Enter query title');
         const pid = document.getElementById('rqProj').value;
