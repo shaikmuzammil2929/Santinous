@@ -288,20 +288,6 @@
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No upcoming meetings scheduled.</div>'}
           </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title-row"><h3 class="card-title">${M.I('reports', 16)} Project Progress</h3><button type="button" class="link-btn" data-go="projects">View All ›</button></div>
-          <div class="list-stack">
-            ${d.projects.slice(0, 4).map((p) => `
-              <div style="cursor:pointer;" data-open-project="${p.id}">
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700;">
-                  <span>${p.title} <span class="status-pill ${statusPillClass(p.status)}" style="margin-left:6px;">${p.status}</span></span>
-                  <span>${p.progress}%</span>
-                </div>
-                <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
-              </div>`).join('')}
-          </div>
         </div>`;
     }
 
@@ -346,24 +332,52 @@
 
     if (st.page === 'createProject') {
       const emps = d.users.filter((u) => u.role === 'employee');
+      const custs = d.users.filter((u) => u.role === 'customer');
+      const isExisting = st.cpClientMode === 'existing';
+      const selectedCust = isExisting ? custs.find((c) => c.id === st.cpSelectedCustomerId) : null;
+      const clientQ = (st.cpClientSearch || '').toLowerCase().trim();
+      const filteredCusts = custs.filter((c) => !clientQ || `${c.name} ${c.email} ${c.phone} ${c.company || ''} ${c.customerCode || ''}`.toLowerCase().includes(clientQ));
       return `
         <div class="page-head">
           <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">Create Project</h1></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="cpModeNewBtn" class="chip ${!isExisting ? 'active' : ''}">New Client</button>
+            <button type="button" id="cpModeExistBtn" class="chip ${isExisting ? 'active' : ''}">${M.I('customers', 14)} Existing Client</button>
+          </div>
         </div>
         <div class="card">
+          ${isExisting ? `
+            <div style="padding:12px;border:1px solid var(--border);border-radius:12px;background:#f8fafc;margin-bottom:14px;">
+              <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Select Existing Client (${custs.length})</div>
+              <div class="input-group" style="margin-bottom:8px;">${M.I('search', 14)}<input id="cpExistClientSearch" value="${st.cpClientSearch || ''}" placeholder="Search registered clients by name, email, mobile or company..." /></div>
+              <div id="cpExistClientList" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                ${filteredCusts.map((c) => `
+                  <button type="button" class="list-row" data-pick-existing-client="${c.id}" style="text-align:left;cursor:pointer;${selectedCust?.id === c.id ? 'border-color:var(--green-600);background:var(--green-50);' : 'background:#fff;'}">
+                    <div style="flex:1;min-width:0;">
+                      <strong>${c.name}</strong> <span style="font-size:11.5px;color:var(--text-500);">(${c.customerCode || 'Client'})</span>
+                      <div style="font-size:11.5px;color:var(--text-500);">📧 ${c.email} • 📱 ${c.phone}${c.company ? ` • 🏢 ${c.company}` : ''}</div>
+                    </div>
+                    ${selectedCust?.id === c.id ? '<span class="status-pill st-green">Selected</span>' : '<span class="chip">Select</span>'}
+                  </button>`).join('') || '<div style="font-size:12.5px;color:var(--text-500);">No matching registered clients found.</div>'}
+              </div>
+            </div>
+          ` : ''}
+
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Full Project Name *</div>
-          <div class="input-group"><input id="cpFullName" placeholder="Enter full project name" /></div>
+          <div class="input-group"><input id="cpFullName" value="${st.cpDraftTitle || ''}" placeholder="Enter full project name" /></div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Address *</div>
-          <div class="input-group"><input id="cpAddress" placeholder="Single-line project site address" /></div>
+          <div class="input-group"><input id="cpAddress" value="${st.cpDraftAddr || ''}" placeholder="Single-line project site address" /></div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Description / Scope *</div>
-          <textarea id="cpScope" class="textarea-box" placeholder="Enter project description & scope..." style="margin-bottom:10px;"></textarea>
+          <textarea id="cpScope" class="textarea-box" placeholder="Enter project description & scope..." style="margin-bottom:10px;">${st.cpDraftScope || ''}</textarea>
 
           <div class="form-grid-2">
-            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Name *</div><div class="input-group"><input id="cpClientName" placeholder="Enter client name" /></div></div>
-            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Email Address *</div><div class="input-group"><input id="cpClientEmail" type="email" placeholder="client@example.com" /></div></div>
-            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Mobile Number *</div><div class="input-group"><input id="cpClientMobile" placeholder="10-digit mobile number" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Name *</div><div class="input-group"><input id="cpClientName" value="${selectedCust ? selectedCust.name : (st.cpDraftCName || '')}" ${selectedCust ? 'readonly' : ''} placeholder="Enter client name" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Email Address *</div><div class="input-group"><input id="cpClientEmail" type="email" value="${selectedCust ? selectedCust.email : (st.cpDraftCEmail || '')}" ${selectedCust ? 'readonly' : ''} placeholder="client@example.com" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Mobile Number *</div><div class="input-group"><input id="cpClientMobile" value="${selectedCust ? selectedCust.phone : (st.cpDraftCPhone || '')}" ${selectedCust ? 'readonly' : ''} placeholder="10-digit mobile number" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Company Name</div><div class="input-group"><input id="cpClientCompany" value="${selectedCust ? (selectedCust.company || '') : (st.cpDraftCCompany || '')}" ${selectedCust ? 'readonly' : ''} placeholder="Optional company name" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Address</div><div class="input-group"><input id="cpClientAddr" value="${selectedCust ? (selectedCust.address || '') : (st.cpDraftCAddr || '')}" ${selectedCust ? 'readonly' : ''} placeholder="Optional client address" /></div></div>
           </div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Assign Employees (Searchable Multi-Select)</div>
@@ -373,7 +387,7 @@
           </div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Value (Optional, INR)</div>
-          <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpVal" type="number" placeholder="Optional project value in INR" /></div>
+          <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpVal" type="number" value="${st.cpDraftVal || ''}" placeholder="Optional project value in INR" /></div>
 
           <div style="display:flex;gap:10px;margin-top:8px;">
             <button type="button" class="btn-outline" style="flex:1;border-color:var(--border-strong);color:var(--text-700);" data-go="projects">Cancel</button>
@@ -1013,6 +1027,39 @@
       document.querySelectorAll('.cp-emp-item').forEach((el) => { el.style.display = el.dataset.empLabel.includes(q) ? '' : 'none'; });
     };
 
+    const saveCpDraft = () => {
+      if (document.getElementById('cpFullName')) st.cpDraftTitle = document.getElementById('cpFullName').value;
+      if (document.getElementById('cpAddress')) st.cpDraftAddr = document.getElementById('cpAddress').value;
+      if (document.getElementById('cpScope')) st.cpDraftScope = document.getElementById('cpScope').value;
+      if (document.getElementById('cpVal')) st.cpDraftVal = document.getElementById('cpVal').value;
+      if (st.cpClientMode !== 'existing') {
+        if (document.getElementById('cpClientName')) st.cpDraftCName = document.getElementById('cpClientName').value;
+        if (document.getElementById('cpClientEmail')) st.cpDraftCEmail = document.getElementById('cpClientEmail').value;
+        if (document.getElementById('cpClientMobile')) st.cpDraftCPhone = document.getElementById('cpClientMobile').value;
+        if (document.getElementById('cpClientCompany')) st.cpDraftCCompany = document.getElementById('cpClientCompany').value;
+        if (document.getElementById('cpClientAddr')) st.cpDraftCAddr = document.getElementById('cpClientAddr').value;
+      }
+    };
+    if (document.getElementById('cpModeNewBtn')) document.getElementById('cpModeNewBtn').onclick = () => {
+      saveCpDraft(); st.cpClientMode = 'new'; st.cpSelectedCustomerId = null; render();
+    };
+    if (document.getElementById('cpModeExistBtn')) document.getElementById('cpModeExistBtn').onclick = () => {
+      saveCpDraft(); st.cpClientMode = 'existing'; render();
+    };
+    if (document.getElementById('cpExistClientSearch')) document.getElementById('cpExistClientSearch').oninput = (e) => {
+      saveCpDraft(); st.cpClientSearch = e.target.value; render();
+      const inp = document.getElementById('cpExistClientSearch');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    };
+    document.querySelectorAll('[data-pick-existing-client]').forEach((el) => {
+      el.onclick = () => {
+        saveCpDraft();
+        st.cpSelectedCustomerId = el.dataset.pickExistingClient;
+        S.toast('Existing client selected & populated!');
+        render();
+      };
+    });
+
     if (document.getElementById('cpSubmitFullBtn')) document.getElementById('cpSubmitFullBtn').onclick = async () => {
       if (st.submittingProject) return;
       const title = document.getElementById('cpFullName').value.trim();
@@ -1021,8 +1068,13 @@
       const cName = document.getElementById('cpClientName').value.trim();
       const cEmail = document.getElementById('cpClientEmail').value.trim();
       const cPhone = document.getElementById('cpClientMobile').value.trim();
+      const cCompany = (document.getElementById('cpClientCompany')?.value || '').trim();
+      const cAddr = (document.getElementById('cpClientAddr')?.value || '').trim();
       const val = Number(document.getElementById('cpVal').value || 0);
 
+      if (st.cpClientMode === 'existing' && !st.cpSelectedCustomerId) {
+        return S.toast('Please select an existing client from the list or switch to New Client.');
+      }
       if (!title || !addr || !cName || !cPhone || !cEmail) return S.toast('Please fill Project Name, Address, Client Name, Email and Mobile Number');
       if (!S.validateEmail(cEmail)) return S.toast('Please enter a valid Client Email Address');
       if (!S.validateMobile(cPhone)) return S.toast('Please enter a valid 10-15 digit Client Mobile Number');
@@ -1035,20 +1087,24 @@
       btn.disabled = true;
       btn.textContent = 'Saving to Supabase...';
       try {
-        let cust = d.users.find((u) => u.role === 'customer' && (u.phone === cPhone || u.email.toLowerCase() === cEmail.toLowerCase()));
-        let customerId = cust?.id;
-        if (!cust) {
-          const authRes = await S.callAdminUserApi({
-            action: 'create', email: cEmail, password: S.generatePassword(12),
-            name: cName, phone: cPhone, role: 'customer',
-          });
-          const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
-          const { data: newCust, error: cErr } = await window.sb.from('customers').insert({
-            profile_id: authRes.userId, customer_code: custCode, name: cName,
-            company: cName, email: cEmail, phone: cPhone, address: addr, details: '',
-          }).select().single();
-          if (cErr) throw cErr;
-          customerId = newCust.id;
+        let customerId = st.cpClientMode === 'existing' ? st.cpSelectedCustomerId : null;
+        if (!customerId) {
+          const existingCust = d.users.find((u) => u.role === 'customer' && (u.phone === cPhone || u.email.toLowerCase() === cEmail.toLowerCase()));
+          if (existingCust) {
+            customerId = existingCust.id;
+          } else {
+            const authRes = await S.callAdminUserApi({
+              action: 'create', email: cEmail, password: S.generatePassword(12),
+              name: cName, phone: cPhone, role: 'customer',
+            });
+            const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
+            const { data: newCust, error: cErr } = await window.sb.from('customers').insert({
+              profile_id: authRes.userId, customer_code: custCode, name: cName,
+              company: cCompany || cName, email: cEmail, phone: cPhone, address: cAddr || addr, details: '',
+            }).select().single();
+            if (cErr) throw cErr;
+            customerId = newCust.id;
+          }
         }
 
         const pid = `PRJ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
@@ -1068,8 +1124,14 @@
         await window.sb.from('project_history').insert({ project_id: pid, status: 'Pending', changed_by: st.currentUser?.name || 'Admin', note: 'Project created' });
         await S.logActivity(`Created project ${title} (${pid})`, pid);
         await S.loadAllData();
+        st.cpClientMode = 'new';
+        st.cpSelectedCustomerId = null;
+        st.cpClientSearch = '';
+        st.cpDraftTitle = ''; st.cpDraftAddr = ''; st.cpDraftScope = ''; st.cpDraftVal = '';
+        st.cpDraftCName = ''; st.cpDraftCEmail = ''; st.cpDraftCPhone = ''; st.cpDraftCCompany = ''; st.cpDraftCAddr = '';
+        st.selectedProjectId = pid;
         S.toast(`Project ${pid} saved in Supabase!`);
-        st.page = 'projects';
+        st.page = 'projectDetail';
         render();
       } catch (err) {
         S.toast(`Error: ${err.message}`);
