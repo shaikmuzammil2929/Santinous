@@ -5,8 +5,9 @@
 
   const pathRole = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
   if (['admin', 'employee', 'customer'].includes(pathRole)) st.loginRole = pathRole;
-  const setupParam = new URLSearchParams(window.location.search).get('setup');
-  let showSplash = !st.userId && !setupParam;
+  let recoveryMode = window.location.hash.includes('type=recovery') || new URLSearchParams(window.location.search).get('type') === 'recovery';
+  let showSplash = !st.userId && !recoveryMode;
+  const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const SANCTIONS_LOGO_SVG = (size = 44) => `
     <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
@@ -291,36 +292,37 @@
   function render() {
     const root = document.getElementById('siteRoot');
 
-    if (setupParam) {
-      const setupUser = st.data.users.find((u) => u.setupToken === setupParam);
+    if (recoveryMode) {
       root.innerHTML = `
         <div class="login-page">
           <div class="login-container" style="max-width:440px;display:block;">
             <div class="login-form-pane">
               <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">${SANCTIONS_LOGO_SVG(36)}<span style="font-size:24px;font-weight:800;color:#0f172a;">Sanctions Project</span></div>
-              ${setupUser ? `
-                <h2 class="login-heading">Set Your Password</h2>
-                <p style="font-size:13px;color:var(--text-500);margin:0 0 14px;text-align:center;">Account: <strong>${setupUser.name}</strong> (${setupUser.phone})</p>
-                <div class="input-group"><input id="stpNew" type="password" placeholder="Enter new password (min 6 chars)" /></div>
-                <div class="input-group"><input id="stpConf" type="password" placeholder="Confirm password" /></div>
-                <button type="button" id="stpSaveBtn" class="btn-login-blue">Save Password & Go to Login</button>
-              ` : `
-                <h2 class="login-heading">Invalid or Expired Link</h2>
-                <p style="font-size:13px;color:var(--text-500);text-align:center;">Please request a new password setup link from Sanctions Project Admin.</p>
-                <a href="/" class="btn-login-blue" style="text-decoration:none;">Back to Login</a>
-              `}
+              <h2 class="login-heading">Set New Password</h2>
+              <p style="font-size:13px;color:var(--text-500);margin:0 0 14px;text-align:center;">Enter a new password for your Sanctions Project account.</p>
+              <div class="input-group"><input id="stpNew" type="password" placeholder="Enter new password (min 6 chars)" /></div>
+              <div class="input-group"><input id="stpConf" type="password" placeholder="Confirm password" /></div>
+              ${st.loginError ? `<div class="error-banner">${st.loginError}</div>` : ''}
+              <button type="button" id="stpSaveBtn" class="btn-login-blue">Save Password &amp; Go to Login</button>
+              <button type="button" id="stpBackBtn" class="forgot-link">Back to Login</button>
             </div>
           </div>
         </div>`;
-      if (document.getElementById('stpSaveBtn')) document.getElementById('stpSaveBtn').onclick = () => {
+      if (document.getElementById('stpBackBtn')) document.getElementById('stpBackBtn').onclick = () => { recoveryMode = false; st.loginError = null; window.history.replaceState({}, '', '/'); render(); };
+      if (document.getElementById('stpSaveBtn')) document.getElementById('stpSaveBtn').onclick = async () => {
         const p1 = document.getElementById('stpNew').value;
         const p2 = document.getElementById('stpConf').value;
-        if (p1.length < 6) return S.toast('Password must be at least 6 characters');
-        if (p1 !== p2) return S.toast('Passwords do not match');
-        setupUser.passwordHash = S.hashPwd(p1);
-        setupUser.setupToken = S.generateToken();
-        S.persist(); S.toast('Password set! Redirecting to login...');
-        window.location.href = '/';
+        if (p1.length < 6) { st.loginError = 'Password must be at least 6 characters.'; render(); return; }
+        if (p1 !== p2) { st.loginError = 'Passwords do not match.'; render(); return; }
+        const btn = document.getElementById('stpSaveBtn');
+        btn.disabled = true; btn.textContent = 'Saving...';
+        const { error } = await window.sb.auth.updateUser({ password: p1 });
+        if (error) { st.loginError = error.message; render(); return; }
+        await window.sb.auth.signOut().catch(() => {});
+        recoveryMode = false; st.loginError = null;
+        st.loginInfo = 'Password updated! You can now log in.';
+        window.history.replaceState({}, '', '/');
+        render();
       };
       return;
     }
@@ -371,50 +373,99 @@
               <div class="role-tabs-grid">
                 ${roles.map((r) => `<button type="button" class="role-tab-card ${st.loginRole === r.role ? 'active' : ''}" data-pick-role="${r.role}">${ROLE_SVG[r.role]}<span>${r.label}</span></button>`).join('')}
               </div>
-              <div class="input-group"><span>✉️</span><input id="lId" type="email" placeholder="Registered Email Address" /></div>
-              <div class="input-group"><span>🔒</span><input id="lPwd" type="${st.showPwd ? 'text' : 'password'}" placeholder="Password" /><button type="button" id="eyeBtn" class="eye-btn">${st.showPwd ? '🙈' : '👁️'}</button></div>
+              <div class="input-group"><span>✉️</span><input id="lId" type="email" value="${escAttr(st.loginEmail)}" placeholder="Registered Email Address" autocomplete="email" /></div>
+              <div class="input-group"><span>🔒</span><input id="lPwd" type="${st.showPwd ? 'text' : 'password'}" value="${escAttr(st.loginPwd)}" placeholder="Password" autocomplete="current-password" /><button type="button" id="eyeBtn" class="eye-btn" aria-label="Toggle password visibility">${st.showPwd ? '🙈' : '👁️'}</button></div>
               ${st.loginError ? `<div class="error-banner">${st.loginError}</div>` : ''}
+              ${st.loginInfo ? `<div style="width:100%;background:#dcfce7;color:#166534;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;margin-bottom:10px;">${st.loginInfo}</div>` : ''}
               <button type="button" id="loginBtn" class="btn-login-blue">Login</button>
               <button type="button" id="forgotBtn" class="forgot-link">Forgot Password?</button>
             </div>
           </div>
         </div>`;
 
-      root.querySelectorAll('[data-pick-role]').forEach((b) => { b.onclick = () => { st.loginRole = b.dataset.pickRole; st.loginError = null; render(); }; });
-      if (document.getElementById('eyeBtn')) document.getElementById('eyeBtn').onclick = () => { st.showPwd = !st.showPwd; render(); };
-      document.getElementById('forgotBtn').onclick = async () => {
-        const email = (document.getElementById('lId')?.value || '').trim();
-        if (!email) return S.toast('Enter your email address first, then click Forgot Password?');
+      const lIdEl = document.getElementById('lId');
+      const lPwdEl = document.getElementById('lPwd');
+      const eyeBtnEl = document.getElementById('eyeBtn');
+      const forgotBtnEl = document.getElementById('forgotBtn');
+      const loginBtnEl = document.getElementById('loginBtn');
+
+      if (lIdEl) lIdEl.oninput = (e) => { st.loginEmail = e.target.value; };
+      if (lPwdEl) lPwdEl.oninput = (e) => { st.loginPwd = e.target.value; };
+
+      root.querySelectorAll('[data-pick-role]').forEach((b) => { b.onclick = () => { st.loginRole = b.dataset.pickRole; st.loginError = null; st.loginInfo = null; render(); }; });
+      if (eyeBtnEl && lPwdEl) {
+        eyeBtnEl.onclick = (e) => {
+          e.preventDefault();
+          st.showPwd = !st.showPwd;
+          lPwdEl.type = st.showPwd ? 'text' : 'password';
+          eyeBtnEl.textContent = st.showPwd ? '🙈' : '👁️';
+        };
+      }
+      if (forgotBtnEl) forgotBtnEl.onclick = async () => {
+        const email = (lIdEl?.value || st.loginEmail || '').trim();
+        st.loginEmail = email;
+        st.loginError = null;
+        st.loginInfo = null;
+        if (!email) {
+          st.loginError = 'Enter your registered email address first, then click Forgot Password.';
+          render();
+          return;
+        }
+        if (!window.sb) {
+          st.loginError = 'Supabase client failed to initialize. Please refresh the page.';
+          render();
+          return;
+        }
+        forgotBtnEl.disabled = true;
+        forgotBtnEl.textContent = 'Sending reset link...';
         const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-        if (error) S.toast(error.message);
-        else S.toast('Password reset link sent to your email.');
+        if (error) {
+          st.loginError = error.message;
+        } else {
+          st.loginInfo = `Password reset link sent to ${email}. Please check your inbox.`;
+          S.toast('Password reset link sent!');
+        }
+        render();
       };
-      document.getElementById('loginBtn').onclick = async () => {
-        const email = document.getElementById('lId').value.trim();
-        const password = document.getElementById('lPwd').value;
+      const doSubmitLogin = async () => {
+        const email = (lIdEl?.value || st.loginEmail || '').trim();
+        const password = lPwdEl?.value || st.loginPwd || '';
+        st.loginEmail = email;
+        st.loginPwd = password;
+        st.loginError = null;
+        st.loginInfo = null;
         if (!email || !password) { st.loginError = 'Enter email and password.'; render(); return; }
-        const btn = document.getElementById('loginBtn');
-        btn.disabled = true; btn.textContent = 'Signing in...';
+        if (!window.sb) { st.loginError = 'Supabase client failed to initialize. Please refresh.'; render(); return; }
+        loginBtnEl.disabled = true; loginBtnEl.textContent = 'Signing in...';
         try {
           const { data: authData, error: authErr } = await window.sb.auth.signInWithPassword({ email, password });
           if (authErr) throw authErr;
-          const uid = authData.user.id;
-          const { data: prof, error: profErr } = await window.sb.from('profiles').select('*').eq('id', uid).single();
-          if (profErr || !prof) throw new Error('User profile not found in database.');
+          const uid = authData?.user?.id;
+          if (!uid) throw new Error('Authentication succeeded but no user ID returned.');
+          const { data: prof, error: profErr } = await window.sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+          if (profErr) throw new Error(`Profile lookup error: ${profErr.message}`);
+          if (!prof) throw new Error('User profile not found in public.profiles. Run the profile SQL insert in Supabase.');
           if (prof.status !== 'Active') throw new Error('Account is deactivated.');
           st.userId = uid;
           st.currentUser = prof;
           st.loginError = null;
+          st.loginInfo = null;
+          st.loginPwd = '';
           st.page = 'dashboard';
           await S.loadAllData();
           S.subscribeRealtime(render);
           S.toast(`Welcome, ${prof.name}!`);
           render();
         } catch (err) {
+          st.userId = null;
+          st.currentUser = null;
           st.loginError = err.message || 'Login failed.';
           render();
         }
       };
+      if (loginBtnEl) loginBtnEl.onclick = doSubmitLogin;
+      if (lIdEl) lIdEl.onkeydown = (e) => { if (e.key === 'Enter') doSubmitLogin(); };
+      if (lPwdEl) lPwdEl.onkeydown = (e) => { if (e.key === 'Enter') doSubmitLogin(); };
       return;
     }
 
@@ -649,16 +700,25 @@
 
   (async function bootstrapSession() {
     if (window.sb) {
-      const { data } = await window.sb.auth.getSession();
-      const uid = data?.session?.user?.id;
-      if (uid) {
-        const { data: prof } = await window.sb.from('profiles').select('*').eq('id', uid).single();
-        if (prof && prof.status === 'Active') {
-          st.userId = uid;
-          st.currentUser = prof;
+      window.sb.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          recoveryMode = true;
           showSplash = false;
-          await S.loadAllData().catch((err) => S.toast(err.message));
-          S.subscribeRealtime(render);
+          render();
+        }
+      });
+      if (!recoveryMode) {
+        const { data } = await window.sb.auth.getSession();
+        const uid = data?.session?.user?.id;
+        if (uid) {
+          const { data: prof } = await window.sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+          if (prof && prof.status === 'Active') {
+            st.userId = uid;
+            st.currentUser = prof;
+            showSplash = false;
+            await S.loadAllData().catch((err) => S.toast(err.message));
+            S.subscribeRealtime(render);
+          }
         }
       }
     }
