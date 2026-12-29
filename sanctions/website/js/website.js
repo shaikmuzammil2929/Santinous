@@ -340,7 +340,7 @@
         <div class="login-page">
           <div class="login-container">
             <div class="login-hero">
-              <div style="display:flex;align-items:center;gap:10px;">${SANCTIONS_LOGO_SVG(40)}<span style="font-size:26px;font-weight:800;">Sanctions Project</span></div>
+              <div style="display:flex;align-items:center;gap:10px;">${SANCTIONS_LOGO_SVG(40)}<span style="font-size:26px;font-weight:800;">Sanctions</span></div>
               <div class="login-hero-tagline">Work • Assign • Review • Approve</div>
               <p class="login-hero-desc">Role-separated portal for Admin, Employees, and Customers — synchronized in real time.</p>
               <div class="login-hero-list">
@@ -350,7 +350,7 @@
               </div>
             </div>
             <div class="login-form-pane">
-              <div style="display:flex;align-items:center;gap:9px;margin-bottom:4px;">${SANCTIONS_LOGO_SVG(38)}<span style="font-size:26px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;">Sanctions Project</span></div>
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:4px;">${SANCTIONS_LOGO_SVG(38)}<span style="font-size:28px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;">Sanctions</span></div>
               ${LAPTOP_ILLUS_SVG}
               <h2 class="login-heading">Login to Your Account</h2>
               <div class="role-tabs-grid">
