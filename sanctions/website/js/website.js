@@ -379,6 +379,14 @@
               ${st.loginInfo ? `<div style="width:100%;background:#dcfce7;color:#166534;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;margin-bottom:10px;">${st.loginInfo}</div>` : ''}
               <button type="button" id="loginBtn" class="btn-login-blue">Login</button>
               <button type="button" id="forgotBtn" class="forgot-link">Forgot Password?</button>
+              <div style="width:100%;margin-top:12px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;">
+                <div style="font-size:11.5px;font-weight:700;color:#64748b;margin-bottom:8px;">⚡ One-Tap Fill Details</div>
+                <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                  <button type="button" class="chip" data-one-tap="admin">Admin</button>
+                  <button type="button" class="chip" data-one-tap="employee">Employee</button>
+                  <button type="button" class="chip" data-one-tap="customer">Customer</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>`;
@@ -393,6 +401,24 @@
       if (lPwdEl) lPwdEl.oninput = (e) => { st.loginPwd = e.target.value; };
 
       root.querySelectorAll('[data-pick-role]').forEach((b) => { b.onclick = () => { st.loginRole = b.dataset.pickRole; st.loginError = null; st.loginInfo = null; render(); }; });
+      const ONE_TAP_CREDS = {
+        admin: { email: 'admin@user.com', pwd: 'Admin@1208' },
+        employee: { email: 'employee@user.com', pwd: 'Employee@1208' },
+        customer: { email: 'customer@user.com', pwd: 'Customer@1208' },
+      };
+      root.querySelectorAll('[data-one-tap]').forEach((b) => {
+        b.onclick = () => {
+          const roleKey = b.dataset.oneTap;
+          const cred = ONE_TAP_CREDS[roleKey];
+          if (!cred) return;
+          st.loginRole = roleKey;
+          st.loginEmail = cred.email;
+          st.loginPwd = cred.pwd;
+          st.loginError = null;
+          st.loginInfo = `Filled ${roleKey.toUpperCase()} details (${cred.email}). Tap Login to sign in.`;
+          render();
+        };
+      });
       if (eyeBtnEl && lPwdEl) {
         eyeBtnEl.onclick = (e) => {
           e.preventDefault();
