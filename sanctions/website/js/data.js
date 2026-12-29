@@ -48,9 +48,19 @@
       meetings: [],
       attendance: [],
       queries: [],
+      expenses: [],
       notifications: [],
       activities: [],
     };
+  }
+
+  function validateEmail(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+  }
+
+  function validateMobile(v) {
+    const digits = String(v || '').replace(/[\s\-+()]/g, '');
+    return digits.length >= 10 && digits.length <= 15 && /^\d+$/.test(digits);
   }
 
   function generatePassword(len = 10) {
@@ -67,6 +77,8 @@
     APPROVAL_STAGES,
     EMPLOYEE_ROLES,
     generatePassword,
+    validateEmail,
+    validateMobile,
     state: {
       data: emptyData(),
       userId: null,
@@ -110,7 +122,7 @@
       try {
         const [
           profRes, empRes, custRes, projRes, assignRes, pCustRes,
-          docRes, subRes, svRes, commRes, mtgRes, attRes, payRes, notifRes, actRes, histRes,
+          docRes, subRes, svRes, commRes, mtgRes, attRes, payRes, notifRes, actRes, histRes, expRes,
         ] = await Promise.all([
           sb.from('profiles').select('*'),
           sb.from('employees').select('*').order('created_at', { ascending: false }),
@@ -128,6 +140,7 @@
           sb.from('notifications').select('*').order('created_at', { ascending: false }),
           sb.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(60),
           sb.from('project_history').select('*').order('created_at', { ascending: true }),
+          sb.from('expenses').select('*').order('created_at', { ascending: false }).then((r) => r, () => ({ data: [], error: null })),
         ]);
 
         const firstErr = [profRes, empRes, custRes, projRes].find((r) => r.error)?.error;
@@ -324,6 +337,24 @@
           time: (a.created_at || '').slice(11, 16),
         }));
 
+        const expenses = (expRes?.data || []).map((ex) => ({
+          id: ex.id,
+          projectId: ex.project_id,
+          employeeId: ex.employee_id,
+          submittedById: ex.submitted_by_id,
+          submittedByName: ex.submitted_by_name,
+          title: ex.title,
+          category: ex.category,
+          amount: Number(ex.amount || 0),
+          description: ex.description || '',
+          receiptPath: ex.receipt_path || '',
+          status: ex.status,
+          reviewedBy: ex.reviewed_by || '',
+          reviewedAt: ex.reviewed_at ? ex.reviewed_at.slice(0, 16).replace('T', ' ') : '',
+          feedback: ex.feedback || '',
+          date: (ex.created_at || '').slice(0, 10),
+        }));
+
         this.state.data = {
           users: [...admins, ...customers, ...employees],
           projects,
@@ -335,6 +366,7 @@
           meetings,
           attendance,
           queries,
+          expenses,
           notifications,
           activities,
         };

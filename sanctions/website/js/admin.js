@@ -382,6 +382,36 @@
         </div>`;
     }
 
+    if (st.page === 'editProject') {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (!p) return '<div class="card">Project not found.</div>';
+      const emps = d.users.filter((u) => u.role === 'employee');
+      return `
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-open-project="${p.id}">← Back</button><h1 class="page-title">Edit Project — ${p.id}</h1></div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Full Project Name *</div>
+          <div class="input-group"><input id="epTitle" value="${p.title}" placeholder="Enter full project name" /></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Address *</div>
+          <div class="input-group"><input id="epAddr" value="${p.location}" placeholder="Single-line project site address" /></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Description / Scope *</div>
+          <textarea id="epScope" class="textarea-box" style="margin-bottom:10px;">${p.scope || p.description || ''}</textarea>
+          <div class="form-grid-2">
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Value (INR)</div><div class="input-group"><input id="epVal" type="number" value="${p.value || 0}" /></div></div>
+            <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Status</div><div class="input-group"><select id="epStatus">${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}</select></div></div>
+          </div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Assigned Employees</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:#fafcff;">
+            ${emps.map((e) => `<label class="chip"><input type="checkbox" class="ep-emp-chk" value="${e.id}" ${(p.employeeIds || []).includes(e.id) ? 'checked' : ''} /> ${e.name} (${e.designation})</label>`).join('') || '<span style="font-size:12px;color:var(--text-400);">No employees yet.</span>'}
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="btn-outline" style="flex:1;border-color:var(--border-strong);color:var(--text-700);" data-open-project="${p.id}">Cancel</button>
+            <button type="button" id="epSaveBtn" class="btn-primary" style="flex:1;">Save Project Changes</button>
+          </div>
+        </div>`;
+    }
+
     if (st.page === 'projectDetail') return renderProjectWorkspace();
     if (st.page === 'projectDocsWorkspace') return renderProjectDocsWorkspace(user);
 
@@ -582,17 +612,24 @@
       if (!e) return '<div class="card">Employee not found.</div>';
       const recip = st.waRecipientPhone || e.phone || '';
       return `
-        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="employees">← Back</button><h1 class="page-title">Employee Details — ${e.name}</h1></div></div>
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="employees">← Back</button><h1 class="page-title">Employee Details — ${e.name}</h1></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="chip" id="openEditEmpBtn">${M.I('edit', 14)} Edit</button>
+            <button type="button" class="chip" id="delEmpBtn" style="border-color:#fca5a5;color:#b91c1c;">${M.I('trash', 14)} Delete</button>
+          </div>
+        </div>
         <div class="grid-2">
           <div class="card">
             <h3 class="card-title" style="margin-bottom:8px;">Employee Credentials Profile</h3>
             <p style="font-size:13px;margin:4px 0;"><strong>Employee Name:</strong> ${e.name}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Employee ID:</strong> ${e.empCode}</p>
-            <p style="font-size:13px;margin:4px 0;"><strong>Role:</strong> ${e.designation}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Designation:</strong> ${e.designation}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Username:</strong> ${e.username || e.email}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Email Address:</strong> ${e.email}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Mobile Number:</strong> ${e.phone}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Work Mode:</strong> ${e.workMode || 'Work From Office'}</p>
+            <p style="font-size:13px;margin:4px 0;"><strong>Status:</strong> ${e.status}</p>
             <p style="font-size:13px;margin:4px 0;"><strong>Login URL:</strong> ${S.getLoginUrl()}</p>
           </div>
           <div class="card">
@@ -603,6 +640,24 @@
             <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
             <button type="button" id="shareWaBtn" class="btn-primary" style="background:#16a34a;">${M.I('share', 15)} Share via WhatsApp</button>
           </div>
+        </div>`;
+    }
+
+    if (st.page === 'editEmployee') {
+      const e = d.users.find((u) => u.id === st.selectedEmployeeId);
+      if (!e) return '<div class="card">Employee not found.</div>';
+      return `
+        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-open-emp-page="${e.id}">← Back</button><h1 class="page-title">Edit Employee — ${e.name}</h1></div></div>
+        <div class="card">
+          <div class="form-grid-2">
+            <div class="input-group"><input id="eeName" value="${e.name}" placeholder="Full Name *" /></div>
+            <div class="input-group"><input id="eeCode" value="${e.empCode || ''}" placeholder="Employee ID *" /></div>
+            <div class="input-group"><input id="eeDesig" value="${e.designation || ''}" placeholder="Employee Designation *" /></div>
+            <div class="input-group"><input id="eePhone" value="${e.phone || ''}" placeholder="Mobile Number *" /></div>
+            <div class="input-group"><select id="eeMode"><option value="Work From Office" ${e.workMode === 'Work From Office' ? 'selected' : ''}>Work From Office</option><option value="Work From Home" ${e.workMode === 'Work From Home' ? 'selected' : ''}>Work From Home</option></select></div>
+            <div class="input-group"><select id="eeStatus"><option value="Active" ${e.status === 'Active' ? 'selected' : ''}>Active</option><option value="Inactive" ${e.status === 'Inactive' ? 'selected' : ''}>Inactive</option></select></div>
+          </div>
+          <button type="button" id="eeSaveBtn" class="btn-primary">Save Employee Changes</button>
         </div>`;
     }
 
@@ -677,6 +732,28 @@
                 </div>
               </div>`;
           }).join('') || '<div class="card">No submissions match your search or filter.</div>'}
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <h3 class="card-title" style="margin-bottom:10px;">Expense Requests (${(d.expenses || []).length})</h3>
+          <div class="list-stack">
+            ${(d.expenses || []).map((ex) => {
+              const pr = d.projects.find((p) => p.id === ex.projectId);
+              const pill = ex.status === 'Approved' ? 'st-green' : ex.status === 'Rejected' ? 'st-red' : 'st-amber';
+              return `
+                <div class="list-row" style="flex-wrap:wrap;">
+                  <div style="flex:1;min-width:200px;">
+                    <strong>${ex.title}</strong> — <span style="color:var(--green-700);font-weight:700;">${S.inr(ex.amount)}</span>
+                    <div style="font-size:11.5px;color:var(--text-500);">${ex.category} • By ${ex.submittedByName} • Project: ${pr?.title || ex.projectId} • ${ex.date}</div>
+                    ${ex.description ? `<div style="font-size:12px;color:var(--text-700);">${ex.description}</div>` : ''}
+                  </div>
+                  <span class="status-pill ${pill}">${ex.status}</span>
+                  ${ex.status === 'Pending' ? `
+                    <button type="button" class="btn-primary btn-sm" data-exp-approve="${ex.id}">Approve</button>
+                    <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-exp-reject="${ex.id}">Reject</button>
+                  ` : ''}
+                </div>`;
+            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No expense requests submitted yet.</div>'}
+          </div>
         </div>`;
     }
 
@@ -816,7 +893,8 @@
     return `
       <div class="page-head">
         <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="chip" id="openEditProjBtn">${M.I('edit', 14)} Edit Project</button>
           <select class="chip" id="wsStatusSelect">${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}</select>
           ${isOnHold ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>` : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
         </div>
@@ -946,6 +1024,8 @@
       const val = Number(document.getElementById('cpVal').value || 0);
 
       if (!title || !addr || !cName || !cPhone || !cEmail) return S.toast('Please fill Project Name, Address, Client Name, Email and Mobile Number');
+      if (!S.validateEmail(cEmail)) return S.toast('Please enter a valid Client Email Address');
+      if (!S.validateMobile(cPhone)) return S.toast('Please enter a valid 10-15 digit Client Mobile Number');
       if (d.projects.some((p) => p.title.toLowerCase() === title.toLowerCase() && p.location.toLowerCase() === addr.toLowerCase())) {
         return S.toast('Duplicate project detected with same name and address.');
       }
@@ -1071,6 +1151,8 @@
       if (!name || !empCode || !designation || !phone || !email || pwd.length < 6) {
         return S.toast('Enter Full Name, Employee ID, Designation, Email, Mobile and Password (min 6 chars)');
       }
+      if (!S.validateEmail(email)) return S.toast('Please enter a valid Employee Email Address');
+      if (!S.validateMobile(phone)) return S.toast('Please enter a valid 10-15 digit Mobile Number');
       const workMode = document.getElementById('aeMode').value;
       const btn = document.getElementById('aeSaveBtn');
       btn.disabled = true; btn.textContent = 'Creating Employee...';
@@ -1184,6 +1266,114 @@
         await S.loadAllData(); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
+    if (document.getElementById('openEditProjBtn')) document.getElementById('openEditProjBtn').onclick = () => { st.page = 'editProject'; render(); };
+    if (document.getElementById('epSaveBtn')) document.getElementById('epSaveBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (!p) return;
+      const title = document.getElementById('epTitle').value.trim();
+      const addr = document.getElementById('epAddr').value.trim();
+      const scope = document.getElementById('epScope').value.trim();
+      const val = Number(document.getElementById('epVal').value || 0);
+      const status = document.getElementById('epStatus').value;
+      if (!title || !addr) return S.toast('Project Name and Address are required');
+      const btn = document.getElementById('epSaveBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        const { error } = await window.sb.from('projects').update({
+          title, address: addr, description: scope || title, scope, value: val, status,
+        }).eq('id', p.id);
+        if (error) throw error;
+        const empIds = Array.from(document.querySelectorAll('.ep-emp-chk:checked')).map((x) => x.value);
+        await window.sb.from('project_assignments').delete().eq('project_id', p.id);
+        if (empIds.length) {
+          await window.sb.from('project_assignments').insert(empIds.map((eid) => ({ project_id: p.id, employee_id: eid })));
+        }
+        await S.logActivity(`Updated project ${title} (${p.id})`, p.id);
+        await S.loadAllData();
+        S.toast('Project updated in Supabase!');
+        st.page = 'projectDetail'; render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Save Project Changes';
+      }
+    };
+
+    if (document.getElementById('openEditEmpBtn')) document.getElementById('openEditEmpBtn').onclick = () => { st.page = 'editEmployee'; render(); };
+    if (document.getElementById('eeSaveBtn')) document.getElementById('eeSaveBtn').onclick = async () => {
+      const e = d.users.find((u) => u.id === st.selectedEmployeeId);
+      if (!e) return;
+      const name = document.getElementById('eeName').value.trim();
+      const empCode = document.getElementById('eeCode').value.trim();
+      const designation = document.getElementById('eeDesig').value.trim();
+      const phone = document.getElementById('eePhone').value.trim();
+      const workMode = document.getElementById('eeMode').value;
+      const status = document.getElementById('eeStatus').value;
+      if (!name || !empCode || !designation || !S.validateMobile(phone)) {
+        return S.toast('Enter valid Full Name, Employee ID, Designation and Mobile Number');
+      }
+      const btn = document.getElementById('eeSaveBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        const { error } = await window.sb.from('employees').update({
+          name, emp_code: empCode, designation, role_title: designation, phone, work_mode: workMode, status,
+        }).eq('id', e.id);
+        if (error) throw error;
+        if (e.profileId) {
+          await window.sb.from('profiles').update({ name, phone, work_mode: workMode, status }).eq('id', e.profileId);
+        }
+        await S.loadAllData();
+        S.toast('Employee updated in Supabase!');
+        st.page = 'employeeDetail'; render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Save Employee Changes';
+      }
+    };
+    if (document.getElementById('delEmpBtn')) document.getElementById('delEmpBtn').onclick = async () => {
+      const e = d.users.find((u) => u.id === st.selectedEmployeeId);
+      if (!e) return;
+      if (!window.confirm(`Delete employee ${e.name} (${e.empCode}) permanently?`)) return;
+      try {
+        const { error } = await window.sb.from('employees').delete().eq('id', e.id);
+        if (error) throw error;
+        if (e.profileId) await S.callAdminUserApi({ action: 'delete', userId: e.profileId }).catch(() => {});
+        await S.loadAllData();
+        S.toast('Employee deleted');
+        st.page = 'employees'; render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+
+    document.querySelectorAll('[data-exp-approve]').forEach((el) => {
+      el.onclick = async () => {
+        const ex = (d.expenses || []).find((x) => x.id === el.dataset.expApprove);
+        if (!ex) return;
+        try {
+          const { error } = await window.sb.from('expenses').update({
+            status: 'Approved', reviewed_by: st.currentUser?.name || 'Admin', reviewed_at: new Date().toISOString(),
+          }).eq('id', ex.id);
+          if (error) throw error;
+          await S.notify('employee', ex.submittedById, 'Expense Approved', `${ex.title} (${S.inr(ex.amount)}) approved.`);
+          await S.loadAllData(); S.toast('Expense approved!'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+    document.querySelectorAll('[data-exp-reject]').forEach((el) => {
+      el.onclick = async () => {
+        const ex = (d.expenses || []).find((x) => x.id === el.dataset.expReject);
+        if (!ex) return;
+        const reason = window.prompt('Enter rejection reason:');
+        if (!reason || !reason.trim()) return S.toast('Rejection reason is required');
+        try {
+          const { error } = await window.sb.from('expenses').update({
+            status: 'Rejected', reviewed_by: st.currentUser?.name || 'Admin', reviewed_at: new Date().toISOString(), feedback: reason.trim(),
+          }).eq('id', ex.id);
+          if (error) throw error;
+          await S.notify('employee', ex.submittedById, 'Expense Rejected', `${ex.title}: ${reason.trim()}`);
+          await S.loadAllData(); S.toast('Expense rejected'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
     if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-project-backup.json', JSON.stringify(d, null, 2), 'application/json');
   }
 

@@ -29,13 +29,24 @@ module.exports = async function handler(req, res) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Verify caller is authenticated Admin or Employer (try service client, fallback to anon client)
+  // Verify caller is authenticated Admin or Employer (try service client, anon client, then direct GoTrue /auth/v1/user)
   let callerRes = await adminClient.auth.getUser(token);
   if (callerRes.error || !callerRes.data?.user) {
     const publicClient = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     callerRes = await publicClient.auth.getUser(token);
+  }
+  if (callerRes.error || !callerRes.data?.user) {
+    try {
+      const authResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+      });
+      if (authResp.ok) {
+        const userJson = await authResp.json();
+        if (userJson?.id) callerRes = { data: { user: userJson }, error: null };
+      }
+    } catch (_) {}
   }
   const { data: callerData, error: callerErr } = callerRes;
   if (callerErr || !callerData?.user) {
@@ -113,6 +124,14 @@ module.exports = async function handler(req, res) {
       password: targetPassword,
     });
     if (updErr) return res.status(400).json({ error: updErr.message });
+    return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'delete') {
+    const { userId } = req.body || {};
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    const { error: delErr } = await adminClient.auth.admin.deleteUser(userId);
+    if (delErr) return res.status(400).json({ error: delErr.message });
     return res.status(200).json({ ok: true });
   }
 

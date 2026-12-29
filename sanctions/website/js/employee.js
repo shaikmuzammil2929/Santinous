@@ -95,6 +95,7 @@
     }
 
     if (st.page === 'approvals') {
+      const myExpenses = (d.expenses || []).filter((ex) => ex.submittedById === user.id);
       return `
         <div class="page-head"><h1 class="page-title">My Update Submissions (${myUpdates.length})</h1></div>
         <div class="list-stack">
@@ -105,9 +106,38 @@
                 <div class="card-title-row"><strong>${u.title}</strong><span class="status-pill ${pillCls}">${u.status}</span></div>
                 <div style="font-size:12.5px;color:var(--text-700);margin-bottom:6px;">${u.remarks}</div>
                 ${u.adminRemarks ? `<div style="font-size:12px;background:#eff6ff;color:#1d4ed8;padding:8px;border-radius:8px;margin-bottom:8px;"><strong>Reviewer Comment:</strong> ${u.adminRemarks}</div>` : ''}
-                ${u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Revise & Resubmit</button>` : ''}
+                ${u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Revise &amp; Resubmit</button>` : ''}
               </div>`;
           }).join('') || '<div class="card">No submissions yet.</div>'}
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h3 class="card-title" style="margin-bottom:10px;">Submit Expense Request</h3>
+          <div class="form-grid-2">
+            <div class="input-group"><select id="expProj">${myProjects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('') || '<option value="">No assigned projects</option>'}</select></div>
+            <div class="input-group"><input id="expTitle" placeholder="Expense Title *" /></div>
+            <div class="input-group"><select id="expCat"><option>Site Expense</option><option>Travel</option><option>Approval Fee</option><option>Material / Printing</option></select></div>
+            <div class="input-group"><input id="expAmt" type="number" placeholder="Amount (INR) *" /></div>
+          </div>
+          <textarea id="expDesc" class="textarea-box" placeholder="Expense details / notes..." style="margin-bottom:10px;"></textarea>
+          <button type="button" id="empExpSubmitBtn" class="btn-primary btn-sm">Submit Expense Request</button>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3 class="card-title" style="margin-bottom:10px;">My Expense Requests (${myExpenses.length})</h3>
+          <div class="list-stack">
+            ${myExpenses.map((ex) => {
+              const pill = ex.status === 'Approved' ? 'st-green' : ex.status === 'Rejected' ? 'st-red' : 'st-amber';
+              return `
+                <div class="list-row">
+                  <div style="flex:1;">
+                    <strong>${ex.title}</strong> — <span style="color:var(--green-700);font-weight:700;">${S.inr(ex.amount)}</span>
+                    <div style="font-size:11.5px;color:var(--text-500);">${ex.category} • ${ex.date} ${ex.feedback ? `• Admin: ${ex.feedback}` : ''}</div>
+                  </div>
+                  <span class="status-pill ${pill}">${ex.status}</span>
+                </div>`;
+            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No expense requests submitted yet.</div>'}
+          </div>
         </div>`;
     }
 
@@ -347,6 +377,37 @@
         if (error) throw error;
         await S.loadAllData(); S.toast('Checked Out!'); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('empExpSubmitBtn')) document.getElementById('empExpSubmitBtn').onclick = async () => {
+      const projectId = document.getElementById('expProj').value;
+      const title = document.getElementById('expTitle').value.trim();
+      const category = document.getElementById('expCat').value;
+      const amount = Number(document.getElementById('expAmt').value || 0);
+      const description = document.getElementById('expDesc').value.trim();
+      if (!projectId) return S.toast('Select an assigned project');
+      if (!title || amount <= 0) return S.toast('Enter Expense Title and valid Amount');
+      const empRec = d.users.find((u) => u.role === 'employee' && (u.profileId === user.id || u.id === user.id));
+      const btn = document.getElementById('empExpSubmitBtn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        const { error } = await window.sb.from('expenses').insert({
+          project_id: projectId,
+          employee_id: empRec?.id || null,
+          submitted_by_id: user.id,
+          submitted_by_name: user.name,
+          title,
+          category,
+          amount,
+          description,
+          status: 'Pending',
+        });
+        if (error) throw error;
+        await S.notify('admin', null, 'New Expense Request', `${user.name} submitted ${title} (${S.inr(amount)})`);
+        await S.loadAllData(); S.toast('Expense request submitted!'); render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Submit Expense Request';
+      }
     };
   }
 
