@@ -321,7 +321,7 @@
           </svg>
           <div class="splash-content">
             ${SANCTIONS_LOGO_SVG(84)}
-            <h1 class="splash-title">Sanctions Project</h1>
+            <h1 class="splash-title">Sanctions</h1>
             <p class="splash-tagline">Work • Assign • Review • Approve</p>
           </div>
         </div>`;
