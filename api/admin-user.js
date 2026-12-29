@@ -53,14 +53,36 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ error: `Invalid session token: ${callerErr?.message || 'Please log out and log in again.'}` });
   }
 
-  const { data: callerProfile } = await adminClient
+  const { data: adminProf, error: adminProfErr } = await adminClient
     .from('profiles')
-    .select('role')
+    .select('role, status')
     .eq('id', callerData.user.id)
-    .single();
+    .maybeSingle();
 
-  if (!callerProfile || !['admin', 'employer'].includes(callerProfile.role)) {
-    return res.status(403).json({ error: 'Forbidden: Admin privileges required' });
+  let callerProfile = adminProf;
+  if (!callerProfile) {
+    const userClient = createClient(supabaseUrl, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: userProf } = await userClient
+      .from('profiles')
+      .select('role, status')
+      .eq('id', callerData.user.id)
+      .maybeSingle();
+    if (userProf) {
+      return res.status(500).json({
+        error: `Server key error: SUPABASE_SERVICE_ROLE_KEY in Vercel cannot read public.profiles (${adminProfErr?.message || 'wrong key'}). Paste the service_role secret key from Supabase → Project Settings → API and redeploy.`,
+      });
+    }
+    callerProfile = userProf;
+  }
+
+  const callerRole = String(callerProfile?.role || '').trim().toLowerCase();
+  if (!callerProfile || !['admin', 'employer'].includes(callerRole)) {
+    return res.status(403).json({
+      error: `Forbidden: Admin privileges required (role=${callerRole || 'none'}).`,
+    });
   }
 
   const { action, email, password, name, phone, role, workMode } = req.body || {};
