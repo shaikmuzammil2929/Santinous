@@ -21,7 +21,7 @@ create table if not exists public.expenses (
   created_at timestamptz not null default now()
 );
 
-grant select, insert, update, delete on table public.expenses to authenticated;
+grant select, insert, update, delete on table public.expenses to authenticated, service_role;
 alter table public.expenses enable row level security;
 
 drop policy if exists "expenses_admin_all" on public.expenses;

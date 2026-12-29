@@ -244,9 +244,9 @@ create table if not exists public.project_history (
 -- Helper Function & Row Level Security (RLS)
 -- ============================================================================
 
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
-grant usage, select on all sequences in schema public to authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
 
 create or replace function public.current_user_role()
 returns text
