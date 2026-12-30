@@ -28,7 +28,7 @@
     const empCode = empRec?.empCode || user.empCode || 'EMP-001';
     const empDesig = empRec?.designation || user.designation || 'Team Member';
     const empWorkMode = empRec?.workMode || user.work_mode || user.workMode || 'Work From Office';
-    const empPhoto = empRec?.photo || M.generateRelatedSectionPhoto({ id: empId, title: `${user.name} ${empDesig}`, section: 'Employees' });
+    const empPhoto = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=85';
 
     const myProjects = d.projects.filter((p) => (p.employeeIds || []).includes(empId) || (p.employeeIds || []).includes(user.id));
     const myMeetings = d.meetings.filter((m) => (m.employeeIds || []).includes(empId) || (m.employeeIds || []).includes(user.id));
@@ -41,12 +41,12 @@
     if (st.page === 'dashboard') {
       const myExpenses = (d.expenses || []).filter((ex) => ex.submittedById === user.id);
       return `
-        <div class="hero-navy-card" style="background:linear-gradient(135deg,#14532d 0%,#15803d 55%,#16a34a 100%);display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;">
-          <div style="position:relative;shrink:0;">
+        <div style="background:linear-gradient(135deg,#14532d 0%,#15803d 55%,#16a34a 100%);display:flex;flex-direction:row;align-items:center;text-align:left;gap:16px;padding:18px 20px;border-radius:18px;color:#fff;margin-bottom:16px;box-shadow:0 10px 26px rgba(21,128,61,0.22);">
+          <div style="position:relative;flex-shrink:0;">
             <img src="${empPhoto}" alt="${user.name}" style="width:82px;height:82px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.92);box-shadow:0 6px 18px rgba(0,0,0,0.22);" />
             <span style="position:absolute;right:3px;bottom:4px;width:15px;height:15px;border-radius:50%;background:#22c55e;border:2.5px solid #fff;"></span>
           </div>
-          <div style="width:1px;height:74px;background:rgba(255,255,255,0.28);"></div>
+          <div style="width:1px;height:78px;background:rgba(255,255,255,0.28);flex-shrink:0;"></div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;color:rgba(255,255,255,0.88);font-weight:500;">Welcome,</div>
             <h1 style="margin:2px 0 6px;font-size:21px;color:#fff;font-weight:800;line-height:1.15;">${user.name}</h1>
