@@ -140,20 +140,22 @@
     if (m === 'scheduleMeeting' && isAdmin) {
       const custs = d.users.filter((u) => u.role === 'customer');
       const emps = d.users.filter((u) => u.role === 'employee');
+      const todayIso = new Date().toISOString().slice(0, 10);
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Schedule Meeting</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
           <div class="input-group"><input id="smTitle" placeholder="Meeting Title *" value="Project Review Meeting" /></div>
-          <div class="form-grid-2">
-            <div class="input-group"><select id="smProj">${d.projects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
-            <div class="input-group"><select id="smCust">${custs.map((c) => `<option value="${c.id}">Client: ${c.name}</option>`).join('')}</select></div>
-          </div>
-          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Assigned Employees:</div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Created Project *</div>
+          <div class="input-group"><select id="smProj"><option value="">-- Select Project to Discuss * --</option>${d.projects.map((p) => `<option value="${p.id}">${p.title} (${p.id})</option>`).join('')}</select></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Existing Customer (Optional)</div>
+          <div class="input-group"><select id="smCust"><option value="">-- Optional: Select Existing Customer --</option>${custs.map((c) => `<option value="${c.id}">${c.name} (${c.phone || c.email})</option>`).join('')}</select></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Available Employees:</div>
+          <div class="input-group"><select id="smEmpDrop"><option value="">-- Select Employee --</option>${emps.map((e) => `<option value="${e.id}">${e.name} (${e.designation || 'Employee'})</option>`).join('')}</select></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-            ${emps.map((e, i) => `<label class="chip"><input type="checkbox" class="sm-emp-chk" value="${e.id}" ${i === 0 ? 'checked' : ''} /> ${e.name}</label>`).join('')}
+            ${emps.map((e) => `<label class="chip"><input type="checkbox" class="sm-emp-chk" value="${e.id}" /> ${e.name}</label>`).join('') || '<span style="font-size:12px;color:var(--text-400);">No employees available.</span>'}
           </div>
           <div class="form-grid-2">
-            <div class="input-group"><input id="smDate" type="date" value="2025-03-05" /></div>
+            <div class="input-group"><input id="smDate" type="date" value="${todayIso}" /></div>
             <div class="input-group"><select id="smMode"><option>Online (Zoom/Meet)</option><option>Office (In-Person)</option><option>Phone Meeting</option></select></div>
             <div class="input-group"><input id="smStart" value="11:00 AM" placeholder="Start Time" /></div>
             <div class="input-group"><input id="smEnd" value="12:00 PM" placeholder="End Time" /></div>
@@ -657,9 +659,12 @@
       try {
         if (m === 'scheduleMeeting' && role === 'admin') {
           const title = document.getElementById('smTitle').value.trim(); if (!title) throw new Error('Enter meeting title');
-          const empIds = Array.from(document.querySelectorAll('.sm-emp-chk:checked')).map((x) => x.value);
+          const projId = document.getElementById('smProj').value; if (!projId) throw new Error('Select a project to discuss');
+          const checkedEmps = Array.from(document.querySelectorAll('.sm-emp-chk:checked')).map((x) => x.value);
+          const dropEmp = document.getElementById('smEmpDrop')?.value;
+          const empIds = Array.from(new Set([...checkedEmps, ...(dropEmp ? [dropEmp] : [])]));
           const { error } = await window.sb.from('meetings').insert({
-            project_id: document.getElementById('smProj').value,
+            project_id: projId,
             customer_id: document.getElementById('smCust').value || null,
             title,
             description: document.getElementById('smDesc').value,

@@ -22,9 +22,11 @@
   function renderCustomerPage(user) {
     const st = S.state;
     const d = st.data;
-    const myProjects = d.projects.filter((p) => (p.customerIds || []).includes(user.id));
-    const myMeetings = d.meetings.filter((m) => m.customerId === user.id && m.status === 'Upcoming');
-    const myPayments = d.payments.filter((pay) => pay.customerId === user.id || myProjects.some((p) => p.id === pay.projectId));
+    const custRec = d.users.find((u) => u.role === 'customer' && (u.profileId === user.id || u.id === user.id));
+    const custId = custRec?.id || user.id;
+    const myProjects = d.projects.filter((p) => (p.customerIds || []).includes(custId) || (p.customerIds || []).includes(user.id));
+    const myMeetings = d.meetings.filter((m) => (m.customerId === custId || m.customerId === user.id) && m.status === 'Upcoming');
+    const myPayments = d.payments.filter((pay) => pay.customerId === custId || pay.customerId === user.id || myProjects.some((p) => p.id === pay.projectId));
     const totalValue = myProjects.reduce((s, p) => s + Number(p.value || 0), 0);
     const received = myPayments.filter((p) => p.status === 'Paid').reduce((s, p) => s + Number(p.amount || 0), 0);
     const pending = Math.max(0, totalValue - received);
@@ -139,10 +141,49 @@
     }
 
     if (st.page === 'documents') {
-      const myDocs = d.documents.filter((doc) => doc.customerVisible && myProjects.some((p) => p.id === doc.projectId));
+      const q = (st.docSearch || '').toLowerCase().trim();
+      const filtered = myProjects.filter((p) => {
+        const pDocs = d.documents.filter((x) => x.customerVisible && x.projectId === p.id);
+        const matchesStatus = (st.docStatusFilter || 'All') === 'All' || p.status === st.docStatusFilter;
+        const hay = [p.title, p.id, p.location, ...pDocs.map((x) => `${x.name} ${x.drawingNumber || ''}`)].join(' ').toLowerCase();
+        return matchesStatus && (!q || hay.includes(q));
+      });
       return `
-        <div class="page-head"><h1 class="page-title">Documents & Drawings</h1><button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc">${M.I('upload', 14)} Upload Document</button></div>
-        <div class="list-stack">${myDocs.map((doc) => `<div class="list-row"><div class="row-icon">${doc.kind === 'drawing' ? M.I('drawings', 15) : M.I('documents', 15)}</div><div style="flex:1;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.type} • ${doc.uploadDate}</div></div><button type="button" class="chip" data-dl-cd="${doc.name}">⬇ Download</button></div>`).join('')}</div>`;
+        <div class="page-head">
+          <h1 class="page-title">Documents & Drawings</h1>
+          <button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc">${M.I('upload', 14)} Upload Document</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+          <div class="search-bar" style="flex:1;min-width:220px;margin-bottom:0;">${M.I('search', 16)}<input id="custDocSearchInp" value="${st.docSearch || ''}" placeholder="Search Projects, Documents or Drawings" /></div>
+          <select id="custDocStatusSel" class="chip" style="height:42px;border-radius:12px;padding:0 12px;">
+            ${['All', 'Pending', 'Ongoing', 'Completed', 'On Hold'].map((s) => `<option value="${s}" ${(st.docStatusFilter || 'All') === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        <div class="list-stack">
+          ${filtered.map((p) => {
+            const pDocs = d.documents.filter((x) => x.customerVisible && x.projectId === p.id);
+            const docCount = pDocs.filter((x) => x.kind === 'document').length;
+            const drwCount = pDocs.filter((x) => x.kind === 'drawing').length;
+            return `
+              <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
+                    <strong style="font-size:15.5px;">${p.title}</strong>
+                    <div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div>
+                  </div>
+                  <span class="status-pill st-blue">${p.status}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;background:#f8fafc;padding:8px 12px;border-radius:10px;flex-wrap:wrap;gap:8px;">
+                  <span>Documents: <strong>${docCount}</strong> • Drawings: <strong>${drwCount}</strong></span>
+                  <span>Updated: <strong>${pDocs[0]?.uploadDate || '—'}</strong></span>
+                </div>
+                <div>
+                  <button type="button" class="btn-primary btn-sm" data-cust-ws="${p.id}">${M.I('documents', 14)} View & Download Files</button>
+                </div>
+              </div>`;
+          }).join('') || '<div class="card">No project documents available yet.</div>'}
+        </div>`;
     }
 
     if (st.page === 'queries') {
@@ -178,8 +219,18 @@
     if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'drws', user);
     if (document.getElementById('dlCompleteZipBtn')) document.getElementById('dlCompleteZipBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'all', user);
     document.querySelectorAll('[data-prev-file]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevFile }; render(); }; });
-    document.querySelectorAll('[data-dl-file]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlFile, `Sanctions Project File: ${el.dataset.dlFile}`); });
-    document.querySelectorAll('[data-dl-cd]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlCd, `Document: ${el.dataset.dlCd}`); });
+    if (document.getElementById('custDocSearchInp')) document.getElementById('custDocSearchInp').oninput = (e) => { st.docSearch = e.target.value; render(); };
+    if (document.getElementById('custDocStatusSel')) document.getElementById('custDocStatusSel').onchange = (e) => { st.docStatusFilter = e.target.value; render(); };
+    document.querySelectorAll('[data-dl-file], [data-dl-cd]').forEach((el) => {
+      el.onclick = async () => {
+        const key = el.dataset.dlFile || el.dataset.dlCd;
+        const doc = d.documents.find((x) => x.id === key || x.name === key);
+        if (doc?.storagePath) {
+          try { await S.downloadStorageFile(doc.storagePath, doc.name); return; } catch (err) { S.toast(`Download error: ${err.message}`); return; }
+        }
+        S.downloadTextFile(key, `Sanctions File: ${key}`);
+      };
+    });
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
     document.querySelectorAll('[data-pick-cq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickCq; render(); }; });
     if (document.getElementById('custChatSend')) document.getElementById('custChatSend').onclick = async () => {

@@ -15,14 +15,11 @@
   const COMMON_STATUSES = ['Pending', 'Ongoing', 'On Hold', 'Completed'];
 
   const APPROVAL_STAGES = [
-    'Project Assigned',
-    'Site Inspection',
-    'Drawing Submitted',
-    'Under Review',
-    'Query Raised',
-    'Corrections Submitted',
-    'Approval Processing',
-    'Approved',
+    'Deal Won',
+    'Site Visit',
+    'Documents Received',
+    'Design in Progress',
+    'Client Approval',
     'Completed',
   ];
 

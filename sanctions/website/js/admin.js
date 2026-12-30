@@ -22,7 +22,7 @@
     ['projects', M.I('projects'), 'Projects'],
     ['approvals', M.I('approvals'), 'Approvals'],
     ['employees', M.I('employees'), 'Employees'],
-    ['customers', M.I('customers'), 'Customers'],
+    ['meetings', M.I('schedule'), 'Meetings'],
   ];
 
   function statusPillClass(st) {
@@ -247,7 +247,6 @@
       return `
         <div class="page-head">
           <h1 class="page-title">Sanctions — Admin Dashboard</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-go="approvals">${M.I('approvals', 15)} Tasks Approval</button>
         </div>
 
         <div class="kpi-grid-4">
@@ -259,13 +258,6 @@
           <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
           <button type="button" class="kpi-card" data-go="approvals"><div class="kpi-icon">${M.I('approvals')}</div><div><div class="kpi-val">${stats.pendingApprovals}</div><div class="kpi-label">Pending Approvals</div></div></button>
           <button type="button" class="kpi-card" data-go="documents"><div class="kpi-icon">${M.I('documents')}</div><div><div class="kpi-val">${stats.totalDocuments}</div><div class="kpi-label">Total Documents</div></div></button>
-        </div>
-
-        <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);">
-          <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Pending Payments</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
         </div>
 
         <div class="card">
@@ -288,6 +280,13 @@
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No upcoming meetings scheduled.</div>'}
           </div>
+        </div>
+
+        <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);">
+          <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Pending Payments</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
         </div>`;
     }
 
@@ -915,7 +914,10 @@
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:8px;">Project Tracking</h3>
+        <div class="card-title-row" style="margin-bottom:8px;">
+          <h3 class="card-title">Project Tracking</h3>
+          <select class="chip" data-upd-proj-stage="${p.id}">${S.APPROVAL_STAGES.map((stg, idx) => `<option value="${idx}" ${(p.approvalStageIndex || 0) === idx ? 'selected' : ''}>${idx + 1}. ${stg}</option>`).join('')}</select>
+        </div>
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
           ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
           <div style="flex:1;min-width:0;"><div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div><div style="font-size:13px;color:var(--text-700);">${p.description}</div><div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div></div>
@@ -1268,7 +1270,15 @@
     if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'drws', d.users.find((u) => u.id === st.userId));
     if (document.getElementById('dlCompleteZipBtn')) document.getElementById('dlCompleteZipBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'all', d.users.find((u) => u.id === st.userId));
     document.querySelectorAll('[data-prev-file]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevFile }; render(); }; });
-    document.querySelectorAll('[data-dl-file]').forEach((el) => { el.onclick = () => S.downloadTextFile(el.dataset.dlFile, `Sanctions Project File: ${el.dataset.dlFile}`); });
+    document.querySelectorAll('[data-dl-file]').forEach((el) => {
+      el.onclick = async () => {
+        const doc = d.documents.find((x) => x.id === el.dataset.dlFile || x.name === el.dataset.dlFile);
+        if (doc?.storagePath) {
+          try { await S.downloadStorageFile(doc.storagePath, doc.name); return; } catch (err) { S.toast(`Download error: ${err.message}`); return; }
+        }
+        S.downloadTextFile(el.dataset.dlFile, `Sanctions File: ${el.dataset.dlFile}`);
+      };
+    });
 
     document.querySelectorAll('[data-mflt]').forEach((el) => { el.onclick = () => { st.meetingFilter = el.dataset.mflt; render(); }; });
     document.querySelectorAll('[data-mtg-cancel]').forEach((el) => {
