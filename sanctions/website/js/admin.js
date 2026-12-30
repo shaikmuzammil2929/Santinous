@@ -256,17 +256,6 @@
           <div class="payment-banner-cell"><div class="lbl">Total Payment Due</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
         </div>
 
-        <div class="kpi-grid-4">
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-val">${stats.totalProjects}</div><div class="kpi-label">Total Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Active Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('tasks')}</div><div><div class="kpi-val">${stats.completedProjects}</div><div class="kpi-label">Completed Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon" style="background:#fef3c7;color:#b45309;">${M.I('hold')}</div><div><div class="kpi-val">${stats.onHoldProjects}</div><div class="kpi-label">On Hold Projects</div></div></button>
-          <button type="button" class="kpi-card" data-go="customers"><div class="kpi-icon">${M.I('customers')}</div><div><div class="kpi-val">${stats.totalCustomers}</div><div class="kpi-label">Total Customers</div></div></button>
-          <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
-          <button type="button" class="kpi-card" data-go="approvals"><div class="kpi-icon">${M.I('approvals')}</div><div><div class="kpi-val">${stats.pendingApprovals}</div><div class="kpi-label">Pending Approvals</div></div></button>
-          <button type="button" class="kpi-card" data-go="documents"><div class="kpi-icon">${M.I('documents')}</div><div><div class="kpi-val">${stats.totalDocuments}</div><div class="kpi-label">Total Documents</div></div></button>
-        </div>
-
         <div class="card">
           <div class="card-title-row">
             <h3 class="card-title">${M.I('schedule', 16)} Upcoming Meetings (${upcomingMtgs.length})</h3>
@@ -287,6 +276,17 @@
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No upcoming meetings scheduled.</div>'}
           </div>
+        </div>
+
+        <div class="kpi-grid-4">
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-val">${stats.totalProjects}</div><div class="kpi-label">Total Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Active Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('tasks')}</div><div><div class="kpi-val">${stats.completedProjects}</div><div class="kpi-label">Completed Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon" style="background:#fef3c7;color:#b45309;">${M.I('hold')}</div><div><div class="kpi-val">${stats.onHoldProjects}</div><div class="kpi-label">On Hold Projects</div></div></button>
+          <button type="button" class="kpi-card" data-go="customers"><div class="kpi-icon">${M.I('customers')}</div><div><div class="kpi-val">${stats.totalCustomers}</div><div class="kpi-label">Total Customers</div></div></button>
+          <button type="button" class="kpi-card" data-go="employees"><div class="kpi-icon">${M.I('employees')}</div><div><div class="kpi-val">${stats.totalEmployees}</div><div class="kpi-label">Total Employees</div></div></button>
+          <button type="button" class="kpi-card" data-go="approvals"><div class="kpi-icon">${M.I('approvals')}</div><div><div class="kpi-val">${stats.pendingApprovals}</div><div class="kpi-label">Pending Approvals</div></div></button>
+          <button type="button" class="kpi-card" data-go="documents"><div class="kpi-icon">${M.I('documents')}</div><div><div class="kpi-val">${stats.totalDocuments}</div><div class="kpi-label">Total Documents</div></div></button>
         </div>`;
     }
 
