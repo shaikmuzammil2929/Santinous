@@ -65,11 +65,11 @@ module.exports = async function handler(req, res) {
   const { action, redirectUri, code, title, description, meetingDate, startTime, endTime, attendeeEmails, eventId } = req.body || {};
 
   if (action === 'status') {
-    const { data: integ } = await adminClient.from('google_integrations').select('connected_email, refresh_token').eq('id', 'default').maybeSingle();
+    const { data: integ } = await adminClient.from('google_integrations').select('connected_email, refresh_token, access_token').eq('id', 'default').maybeSingle();
     return res.status(200).json({
       clientId,
       hasClientSecret: Boolean(clientSecret),
-      connected: Boolean(integ?.refresh_token),
+      connected: Boolean(integ?.refresh_token || integ?.access_token),
       email: integ?.connected_email || null,
     });
   }
@@ -120,25 +120,29 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    const { data: existingInteg } = await adminClient.from('google_integrations').select('refresh_token').eq('id', 'default').maybeSingle();
+    const finalRefresh = tokJson.refresh_token || existingInteg?.refresh_token || null;
+
     const { error: upErr } = await adminClient.from('google_integrations').upsert({
       id: 'default',
       connected_email: connectedEmail,
       access_token: tokJson.access_token || null,
-      refresh_token: tokJson.refresh_token || null,
+      refresh_token: finalRefresh,
       expiry_date: Date.now() + Number(tokJson.expires_in || 3600) * 1000,
       updated_at: new Date().toISOString(),
     });
     if (upErr) return res.status(400).json({ error: upErr.message });
-    return res.status(200).json({ connected: true, email: connectedEmail });
+    return res.status(200).json({ connected: Boolean(finalRefresh || tokJson.access_token), email: connectedEmail });
   }
 
   async function getValidAccessToken() {
     if (!clientSecret) throw new Error('GOOGLE_CLIENT_SECRET is missing in Vercel Environment Variables.');
     const { data: integ } = await adminClient.from('google_integrations').select('*').eq('id', 'default').maybeSingle();
-    if (!integ?.refresh_token) throw new Error('Google Calendar is not connected. Click "Connect Google Meet" in Meetings first.');
+    if (!integ) throw new Error('Google Calendar is not connected. Click "Connect Google Meet" in Meetings first.');
     if (integ.access_token && integ.expiry_date && Date.now() < integ.expiry_date - 60000) {
       return integ.access_token;
     }
+    if (!integ.refresh_token) throw new Error('Google Calendar token expired. Click "Connect Google Meet" again.');
     const rResp = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

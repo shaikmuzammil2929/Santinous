@@ -746,6 +746,7 @@
             <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="scheduleMeeting">${M.I('plus', 15)} Schedule Meeting</button>
           </div>
         </div>
+        ${st.gmeetError ? `<div class="error-banner">Google Meet Connection Error: ${st.gmeetError}</div>` : ''}
         <div class="chips-scroll">
           ${['All', 'Upcoming', 'Completed', 'Cancelled'].map((f) => `<button type="button" class="chip ${st.meetingFilter === f ? 'active' : ''}" data-mflt="${f}">${f} (${f === 'All' ? mtgs.length : mtgs.filter((x) => x.status === f).length})</button>`).join('')}
         </div>

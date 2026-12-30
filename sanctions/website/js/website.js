@@ -885,8 +885,8 @@
             const qs = new URLSearchParams(window.location.search);
             if (qs.get('state') === 'gmeet_oauth' && qs.get('code') && ['admin', 'employer'].includes(prof.role)) {
               await S.callGoogleMeetApi({ action: 'exchange_code', code: qs.get('code'), redirectUri: window.location.origin })
-                .then((r) => S.toast(`Google Meet connected (${r.email || 'OK'})!`))
-                .catch((err) => S.toast(`Google Meet Error: ${err.message}`));
+                .then((r) => { st.gmeetError = null; S.toast(`Google Meet connected (${r.email || 'OK'})!`); })
+                .catch((err) => { st.gmeetError = err.message; S.toast(`Google Meet Error: ${err.message}`); });
               window.history.replaceState({}, '', '/');
               st.page = 'meetings';
             }
