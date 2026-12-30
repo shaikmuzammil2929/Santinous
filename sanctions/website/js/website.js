@@ -141,9 +141,14 @@
       const custs = d.users.filter((u) => u.role === 'customer');
       const emps = d.users.filter((u) => u.role === 'employee');
       const todayIso = new Date().toISOString().slice(0, 10);
+      const gm = st.googleMeetStatus || {};
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Schedule Meeting</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;margin-bottom:10px;${gm.connected ? 'background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;' : 'background:#fffbeb;border:1px solid #fde68a;color:#92400e;'}">
+            <span style="font-size:12px;font-weight:700;">${gm.connected ? `✓ Google Meet Connected (${gm.email || 'Active'})` : '⚠ Google Calendar not connected yet'}</span>
+            <button type="button" id="modalConnectGmeetBtn" class="chip" style="padding:4px 10px;font-size:11.5px;">${gm.connected ? 'Reconnect' : 'Connect Google Meet Now'}</button>
+          </div>
           <div class="input-group"><input id="smTitle" placeholder="Meeting Title *" value="Project Review Meeting" /></div>
           <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Created Project *</div>
           <div class="input-group"><select id="smProj"><option value="">-- Select Project to Discuss * --</option>${d.projects.map((p) => `<option value="${p.id}">${p.title} (${p.id})</option>`).join('')}</select></div>
@@ -674,6 +679,12 @@
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
 
+    if (document.getElementById('modalConnectGmeetBtn')) document.getElementById('modalConnectGmeetBtn').onclick = async () => {
+      try {
+        const res = await S.callGoogleMeetApi({ action: 'auth_url', redirectUri: window.location.origin });
+        if (res?.url) window.location.href = res.url;
+      } catch (err) { S.toast(`Google Meet Setup: ${err.message}`); }
+    };
     if (document.getElementById('upAmt')) document.getElementById('upAmt').oninput = (e) => {
       const pr = st.data.projects.find((p) => p.id === st.modal?.projectId);
       const rem = S.getProjectFinancials(pr).remaining;
