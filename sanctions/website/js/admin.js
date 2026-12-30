@@ -249,6 +249,13 @@
           <h1 class="page-title">Sanctions — Admin Dashboard</h1>
         </div>
 
+        <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);margin-bottom:16px;">
+          <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Payment Due</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
+        </div>
+
         <div class="kpi-grid-4">
           <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('projects')}</div><div><div class="kpi-val">${stats.totalProjects}</div><div class="kpi-label">Total Projects</div></div></button>
           <button type="button" class="kpi-card" data-go="projects"><div class="kpi-icon">${M.I('resume')}</div><div><div class="kpi-val">${stats.ongoingProjects}</div><div class="kpi-label">Active Projects</div></div></button>
@@ -276,17 +283,10 @@
                     <strong>${m.title}</strong>
                     <div style="font-size:11.5px;color:var(--text-500);">${pr?.title || ''} • ${m.date} (${m.startTime} - ${m.endTime})<br>Participants: ${names || 'Team'} • ${m.mode}</div>
                   </div>
-                  ${m.mode.includes('Online') && m.locationOrLink ? `<a href="${m.locationOrLink}" target="_blank" class="btn-primary btn-sm" style="text-decoration:none;">Join Meeting</a>` : `<span class="status-pill st-blue">${m.status}</span>`}
+                  ${m.locationOrLink ? `<a href="${m.locationOrLink}" target="_blank" class="btn-primary btn-sm" style="text-decoration:none;">Join Google Meet</a>` : `<span class="status-pill st-blue">${m.status}</span>`}
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No upcoming meetings scheduled.</div>'}
           </div>
-        </div>
-
-        <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);">
-          <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Pending Payments</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
         </div>`;
     }
 
@@ -297,36 +297,84 @@
         const mq = !st.projectSearch || p.title.toLowerCase().includes(st.projectSearch.toLowerCase()) || p.id.toLowerCase().includes(st.projectSearch.toLowerCase());
         return mc && mq;
       });
+      const viewMode = st.projViewMode || 'list';
+      const stageCounts = S.APPROVAL_STAGES.map((stg, idx) => ({
+        stg, idx,
+        items: list.filter((p) => (p.status === 'Completed' ? 5 : Math.min(5, p.approvalStageIndex || 0)) === idx),
+      }));
       return `
         <div class="page-head">
-          <h1 class="page-title">All Projects (${list.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-go="createProject">${M.I('plus', 15)} Create Project</button>
+          <div>
+            <h1 class="page-title">Sanctions Management (${list.length})</h1>
+            <div style="font-size:12.5px;color:var(--text-500);">Track and manage customer sanctions from deal to completion.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="chip ${viewMode === 'pipeline' ? 'active' : ''}" data-pview="pipeline">Pipeline View</button>
+            <button type="button" class="chip ${viewMode === 'list' ? 'active' : ''}" data-pview="list">List View</button>
+            <button type="button" class="btn-primary btn-sm hanging-action" data-go="createProject">${M.I('plus', 15)} Create Project</button>
+          </div>
         </div>
         <div class="search-bar">${M.I('search', 16)}<input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
         <div class="chips-scroll">${cats.map((c) => `<button type="button" class="chip ${st.allProjectsFilter === c ? 'active' : ''}" data-pf="${c}">${c}</button>`).join('')}</div>
-        <div class="list-stack">
-          ${list.map((p) => {
-            const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
-            return `
-              <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
-                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-                  ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, category: p.type, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
-                  <div style="flex:1;min-width:200px;">
-                    <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id}</div>
-                    <strong style="font-size:15.5px;">${p.title}</strong>
-                    <div style="font-size:12px;color:var(--text-500);">Client: <strong>${client?.name || 'Client'}</strong> • 📍 ${p.location}</div>
-                    <div style="font-size:12.5px;color:var(--text-700);margin-top:3px;">${p.description}</div>
+
+        ${viewMode === 'pipeline' ? `
+          <div class="pipeline-stepper">
+            ${S.APPROVAL_STAGES.map((stg, idx) => `
+              <div class="step-node ${idx === 0 ? 'done' : ''}">
+                <div class="step-circle">${idx === 0 ? '✓' : idx + 1}</div>
+                <div class="step-meta"><span class="step-title">${stg}</span><span class="step-sub">${stageCounts[idx].items.length} projects</span></div>
+              </div>`).join('')}
+          </div>
+          <div class="pipeline-board">
+            ${stageCounts.map((col) => `
+              <div class="pipeline-col">
+                <div class="pipeline-col-head"><span>${col.stg}</span><span class="pipeline-count-badge">${col.items.length}</span></div>
+                ${col.items.map((p) => {
+                  const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
+                  return `
+                    <div class="pipeline-card" data-open-project="${p.id}">
+                      <strong style="font-size:13px;display:block;">${p.title}</strong>
+                      <div style="font-size:11px;color:var(--text-500);">${client?.name || 'Client'} • ${p.type}</div>
+                    </div>`;
+                }).join('') || '<div style="font-size:11.5px;color:var(--text-400);padding:6px 0;">Empty</div>'}
+              </div>`).join('')}
+          </div>
+          <div class="pipeline-summary-grid">
+            ${stageCounts.map((col) => `
+              <div class="card" style="margin-bottom:0;padding:12px;">
+                <div style="font-size:20px;font-weight:800;">${col.items.length}</div>
+                <div style="font-size:12px;color:var(--text-500);">${col.stg}</div>
+              </div>`).join('')}
+          </div>
+        ` : `
+          <div class="list-stack">
+            ${list.map((p) => {
+              const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
+              const pFin = S.getProjectFinancials(p);
+              return `
+                <div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:0;">
+                  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                    ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, category: p.type, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
+                    <div style="flex:1;min-width:200px;">
+                      <div style="font-size:11px;color:var(--text-400);font-weight:700;">${p.id} • Stage: ${S.APPROVAL_STAGES[p.approvalStageIndex || 0] || 'Deal Won'}</div>
+                      <strong style="font-size:15.5px;">${p.title}</strong>
+                      <div style="font-size:12px;color:var(--text-500);">Client: <strong>${client?.name || 'Client'}</strong> • 📍 ${p.location}</div>
+                      <div style="font-size:12.5px;color:var(--text-700);margin-top:3px;">${p.description}</div>
+                    </div>
+                    <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
                   </div>
-                  <span class="status-pill ${statusPillClass(p.status)}">${p.status}</span>
-                </div>
-                <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span style="font-size:12px;color:var(--text-500);">Progress: <strong>${p.progress}%</strong> • Value: <strong>${S.inr(p.value)}</strong></span>
-                  <button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`;
+                  <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span style="font-size:12px;color:var(--text-500);">Value: <strong>${S.inr(pFin.totalValue)}</strong> • Received: <strong style="color:#15803d;">${S.inr(pFin.received)}</strong> • Due: <strong style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></span>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Update Payment</button>
+                      <button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        `}`;
     }
 
     if (st.page === 'createProject') {
@@ -385,8 +433,20 @@
             ${emps.map((e) => `<label class="chip cp-emp-item" data-emp-label="${e.name.toLowerCase()} ${(e.designation || '').toLowerCase()}"><input type="checkbox" class="cp-emp-chk" value="${e.id}" /> ${e.name} (${e.designation})</label>`).join('')}
           </div>
 
-          <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Project Value (Optional, INR)</div>
-          <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpVal" type="number" value="${st.cpDraftVal || ''}" placeholder="Optional project value in INR" /></div>
+          <div class="form-grid-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:10px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Total Project Value (INR) *</div>
+              <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpVal" type="number" min="0" value="${st.cpDraftVal || ''}" placeholder="e.g. 20000" /></div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Advance Received (INR)</div>
+              <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpAdv" type="number" min="0" value="${st.cpDraftAdv || '0'}" placeholder="e.g. 5000" /></div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Remaining Payment Due</div>
+              <div class="input-group"><span style="font-weight:800;">₹</span><input id="cpRemDue" type="number" readonly value="${Math.max(0, Number(st.cpDraftVal || 0) - Number(st.cpDraftAdv || 0))}" /></div>
+            </div>
+          </div>
 
           <div style="display:flex;gap:10px;margin-top:8px;">
             <button type="button" class="btn-outline" style="flex:1;border-color:var(--border-strong);color:var(--text-700);" data-go="projects">Cancel</button>
@@ -677,10 +737,14 @@
     if (st.page === 'meetings') {
       const mtgs = d.meetings;
       const list = mtgs.filter((m) => st.meetingFilter === 'All' || m.status === st.meetingFilter);
+      const gm = st.googleMeetStatus || {};
       return `
         <div class="page-head">
           <h1 class="page-title">My Meetings (${mtgs.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="scheduleMeeting">${M.I('plus', 15)} Schedule Meeting</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="connectGmeetBtn" class="chip" style="${gm.connected ? 'border-color:#16a34a;color:#15803d;background:#f0fdf4;' : ''}">${M.I('video', 14)} ${gm.connected ? `Google Meet: ${gm.email || 'Connected'}` : 'Connect Google Meet'}</button>
+            <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="scheduleMeeting">${M.I('plus', 15)} Schedule Meeting</button>
+          </div>
         </div>
         <div class="chips-scroll">
           ${['All', 'Upcoming', 'Completed', 'Cancelled'].map((f) => `<button type="button" class="chip ${st.meetingFilter === f ? 'active' : ''}" data-mflt="${f}">${f} (${f === 'All' ? mtgs.length : mtgs.filter((x) => x.status === f).length})</button>`).join('')}
@@ -895,34 +959,110 @@
     const st = S.state;
     const d = st.data;
     const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
+    if (!p) return '<div class="card">No project selected.</div>';
     const cust = d.users.find((u) => p.customerIds.includes(u.id));
     const emps = (p.employeeIds || []).map((eid) => d.users.find((u) => u.id === eid)).filter(Boolean);
     const pDocs = d.documents.filter((x) => x.projectId === p.id);
+    const pSubs = d.updateApprovals.filter((u) => u.projectId === p.id);
     const pVisits = d.siteVisits.filter((x) => x.projectId === p.id);
     const pComms = d.queries.filter((x) => x.projectId === p.id);
     const pLogs = d.activities.filter((x) => x.projectId === p.id);
+    const pFin = S.getProjectFinancials(p);
     const isOnHold = p.status === 'On Hold';
+
+    const stageStates = [
+      { title: 'Deal Won', role: 'Admin / System', state: 'done', label: 'Completed', date: p.createdDate },
+      { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus === 'Completed' ? 'Completed' : 'Pending', date: p.siteVisitDate || '—' },
+      { title: 'Documents Received', role: 'Customer', state: p.docsReceivedStatus === 'Completed' ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: p.docsReceivedStatus === 'Completed' ? 'Completed' : 'Pending', date: p.docsReceivedAt || '—' },
+      {
+        title: 'Design in Progress', role: 'Employee & Admin',
+        state: p.designStatus === 'Approved' ? 'done' : p.designStatus === 'Revision Required' ? 'revision' : p.designStatus === 'Awaiting Approval' ? 'review' : p.designStatus === 'In Progress' ? 'active' : 'pending',
+        label: p.designStatus || 'Pending', date: pSubs[0]?.date || '—',
+      },
+      {
+        title: 'Client Approval', role: 'Customer',
+        state: p.customerApprovalStatus === 'Approved' ? 'done' : p.customerApprovalStatus === 'Revision Required' ? 'revision' : p.designStatus === 'Approved' ? 'review' : 'pending',
+        label: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.designStatus === 'Approved' ? 'Awaiting Customer' : p.customerApprovalStatus || 'Pending'), date: p.customerApprovalAt || '—',
+      },
+      {
+        title: 'Completed', role: 'Admin',
+        state: p.status === 'Completed' ? 'done' : 'pending',
+        label: p.status === 'Completed' ? 'Completed' : (pFin.isPaidFull ? 'Ready' : 'Payment Due'), date: p.completedAt || '—',
+      },
+    ];
+
+    const canComplete = p.siteVisitStatus === 'Completed' && p.docsReceivedStatus === 'Completed' && p.designStatus === 'Approved' && p.customerApprovalStatus === 'Approved' && pFin.isPaidFull && p.status !== 'Completed';
 
     return `
       <div class="page-head">
         <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Update Payment</button>
           <button type="button" class="chip" id="openEditProjBtn">${M.I('edit', 14)} Edit Project</button>
           <select class="chip" id="wsStatusSelect">${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}</select>
           ${isOnHold ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>` : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
         </div>
       </div>
 
+      <div class="pipeline-stepper">
+        ${stageStates.map((s, idx) => `
+          <div class="step-node ${s.state}">
+            <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
+            <div class="step-meta">
+              <span class="step-title">${s.title}</span>
+              <span class="step-sub">${s.role} • <strong>${s.label}</strong></span>
+            </div>
+          </div>`).join('')}
+      </div>
+
       <div class="card">
         <div class="card-title-row" style="margin-bottom:8px;">
-          <h3 class="card-title">Project Tracking</h3>
-          <select class="chip" data-upd-proj-stage="${p.id}">${S.APPROVAL_STAGES.map((stg, idx) => `<option value="${idx}" ${(p.approvalStageIndex || 0) === idx ? 'selected' : ''}>${idx + 1}. ${stg}</option>`).join('')}</select>
+          <h3 class="card-title">Project Overview & Completion Control</h3>
+          <button type="button" id="wsCompleteProjBtn" class="btn-primary btn-sm" ${canComplete ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>${p.status === 'Completed' ? '✓ Project Completed' : 'Mark Project as Completed'}</button>
         </div>
-        <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
           ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
-          <div style="flex:1;min-width:0;"><div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div><div style="font-size:13px;color:var(--text-700);">${p.description}</div><div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div></div>
+          <div style="flex:1;min-width:200px;"><div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div><div style="font-size:13px;color:var(--text-700);">${p.description}</div><div style="font-size:12px;color:var(--text-500);">📍 ${p.location}</div></div>
         </div>
-        ${renderTimeline(p.approvalStageIndex || 0, isOnHold)}
+        ${!canComplete && p.status !== 'Completed' ? `<div style="font-size:12px;color:#b45309;background:#fffbeb;padding:8px 12px;border-radius:10px;">Completion requires: Site Visit (${p.siteVisitStatus}), Documents (${p.docsReceivedStatus}), Admin Design (${p.designStatus}), Customer Approval (${p.customerApprovalStatus}), Full Payment (${pFin.isPaidFull ? 'Paid' : `Due ${S.inr(pFin.remaining)}`}).</div>` : ''}
+      </div>
+
+      <div class="card">
+        <div class="card-title-row" style="margin-bottom:8px;">
+          <h3 class="card-title">Payment Summary & History</h3>
+          <button type="button" class="btn-primary btn-sm" data-open-pay="${p.id}">${M.I('plus', 14)} Update Payment</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;">
+          <div style="background:#f8fafc;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:var(--text-500);">Total Value</div><strong>${S.inr(pFin.totalValue)}</strong></div>
+          <div style="background:#f0fdf4;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:#15803d;">Total Received</div><strong style="color:#15803d;">${S.inr(pFin.received)}</strong></div>
+          <div style="background:#fef2f2;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:#b91c1c;">Remaining Due</div><strong style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table"><thead><tr><th>PAYMENT</th><th>AMOUNT</th><th>DATE</th><th>METHOD / REF</th><th>STATUS</th></tr></thead><tbody>
+            ${pFin.txns.map((t, i) => `<tr><td><strong>${t.label || `Payment ${i + 1}`}</strong></td><td><strong>${S.inr(t.amount)}</strong></td><td>${t.date}</td><td>${t.method} ${t.ref ? `• ${t.ref}` : ''}</td><td><span class="status-pill st-green">Received</span></td></tr>`).join('') || '<tr><td colspan="5">No payments recorded yet.</td></tr>'}
+          </tbody></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row" style="margin-bottom:8px;">
+          <h3 class="card-title">Drawing Submissions & Approvals (${pSubs.length})</h3>
+        </div>
+        <div class="list-stack">
+          ${pSubs.map((u) => {
+            const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
+            return `
+              <div class="list-row" style="flex-wrap:wrap;">
+                <div style="flex:1;min-width:200px;">
+                  <strong>Submission ${u.submissionNo || 1}: ${u.title}</strong>
+                  <div style="font-size:11.5px;color:var(--text-500);">By ${u.submittedBy} • ${u.date} ${u.time || ''} • ${u.remarks}</div>
+                  ${u.adminRemarks ? `<div style="font-size:11.5px;color:#b91c1c;">Feedback: ${u.adminRemarks}</div>` : ''}
+                </div>
+                <span class="status-pill ${pill}">${u.status}</span>
+                <button type="button" class="chip" data-view-sub="${u.id}">Review</button>
+              </div>`;
+          }).join('') || '<div style="font-size:13px;color:var(--text-500);">No drawing submissions yet.</div>'}
+        </div>
       </div>
 
       <div class="card">
@@ -936,8 +1076,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title-row"><h3 class="card-title">Documents & Drawings (${pDocs.length})</h3><button type="button" class="btn-primary btn-sm" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button></div>
-        <div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><span class="status-pill st-blue">${doc.kind}</span><button type="button" class="chip" data-prev-file="${doc.id}">View</button><button type="button" class="chip" data-dl-file="${doc.name}">Download</button></div>`).join('') || 'No documents or drawings yet.'}</div>
+        <div class="card-title-row"><h3 class="card-title">Documents & Drawings (${pDocs.length})</h3>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="chip" id="wsRaiseDocQueryBtn">${M.I('queries', 14)} Raise Query</button>
+            <button type="button" class="btn-primary btn-sm" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button>
+          </div>
+        </div>
+        <div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><span class="status-pill st-blue">${doc.kind}</span><button type="button" class="chip" data-prev-file="${doc.id}">View</button><button type="button" class="chip" data-dl-file="${doc.id}">Download</button></div>`).join('') || 'No documents or drawings yet.'}</div>
       </div>
 
       <div class="card">
@@ -977,6 +1122,15 @@
     document.querySelectorAll('[data-open-project]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.openProject; st.page = 'projectDetail'; render(); }; });
     document.querySelectorAll('[data-view-docs-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.viewDocsWs; st.page = 'projectDocsWorkspace'; render(); }; });
     document.querySelectorAll('[data-pf]').forEach((el) => { el.onclick = () => { st.allProjectsFilter = el.dataset.pf; render(); }; });
+    document.querySelectorAll('[data-pview]').forEach((el) => { el.onclick = () => { st.projViewMode = el.dataset.pview; render(); }; });
+    document.querySelectorAll('[data-open-pay]').forEach((el) => { el.onclick = () => { st.modal = { type: 'updatePayment', projectId: el.dataset.openPay }; render(); }; });
+    const updateRemDue = () => {
+      const v = Number(document.getElementById('cpVal')?.value || 0);
+      const a = Number(document.getElementById('cpAdv')?.value || 0);
+      if (document.getElementById('cpRemDue')) document.getElementById('cpRemDue').value = Math.max(0, v - a);
+    };
+    if (document.getElementById('cpVal')) document.getElementById('cpVal').oninput = updateRemDue;
+    if (document.getElementById('cpAdv')) document.getElementById('cpAdv').oninput = updateRemDue;
     if (document.getElementById('projSearchInp')) document.getElementById('projSearchInp').oninput = (e) => { st.projectSearch = e.target.value; render(); };
     if (document.getElementById('empSearchInp')) document.getElementById('empSearchInp').oninput = (e) => { st.empSearch = e.target.value; render(); };
     if (document.getElementById('custSearchInp')) document.getElementById('custSearchInp').oninput = (e) => { st.customerSearch = e.target.value; render(); };
@@ -998,11 +1152,24 @@
       try {
         const { error } = await window.sb.from('task_submissions').update({
           status: decision,
+          customer_visible: decision === 'Approved',
           reviewer_id: st.userId,
           reviewer_name: st.currentUser?.name || 'Administrator',
           reviewed_at: new Date().toISOString(),
           feedback: note || 'Approved by Administrator',
         }).eq('id', u.id);
+        if (error) throw error;
+        await window.sb.from('projects').update({
+          design_status: decision === 'Approved' ? 'Approved' : 'Revision Required',
+          approval_stage_index: decision === 'Approved' ? 4 : 3,
+          progress: decision === 'Approved' ? 80 : 60,
+        }).eq('id', u.projectId);
+        if (decision === 'Approved') {
+          const pr = d.projects.find((p) => p.id === u.projectId);
+          for (const cid of (pr?.customerIds || [])) {
+            await S.notify('customer', cid, 'Design Ready for Approval', `${u.title} has been approved by Admin and is ready for your review.`);
+          }
+        }
         if (error) throw error;
         await window.sb.from('task_reviews').insert({
           submission_id: u.id,
@@ -1073,11 +1240,14 @@
       const cCompany = (document.getElementById('cpClientCompany')?.value || '').trim();
       const cAddr = (document.getElementById('cpClientAddr')?.value || '').trim();
       const val = Number(document.getElementById('cpVal').value || 0);
+      const adv = Number(document.getElementById('cpAdv')?.value || 0);
 
       if (st.cpClientMode === 'existing' && !st.cpSelectedCustomerId) {
         return S.toast('Please select an existing client from the list or switch to New Client.');
       }
       if (!title || !addr || !cName || !cPhone || !cEmail) return S.toast('Please fill Project Name, Address, Client Name, Email and Mobile Number');
+      if (val <= 0) return S.toast('Please enter Total Project Value');
+      if (adv < 0 || adv > val) return S.toast('Advance Received cannot be negative or exceed Total Project Value');
       if (!S.validateEmail(cEmail)) return S.toast('Please enter a valid Client Email Address');
       if (!S.validateMobile(cPhone)) return S.toast('Please enter a valid 10-15 digit Client Mobile Number');
       if (d.projects.some((p) => p.title.toLowerCase() === title.toLowerCase() && p.location.toLowerCase() === addr.toLowerCase())) {
@@ -1112,18 +1282,32 @@
         const pid = `PRJ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
         const { error: pErr } = await window.sb.from('projects').insert({
           id: pid, title, address: addr, description: scope || title, scope,
-          project_type: 'Residential', value: val, status: 'Pending',
-          approval_stage_index: 0, progress: 0, start_date: new Date().toISOString().slice(0, 10),
+          project_type: 'Residential', value: val, advance_received: adv, status: 'Ongoing',
+          approval_stage_index: 1, progress: 17, site_visit_status: 'Pending',
+          docs_received_status: 'Pending', design_status: 'Pending', customer_approval_status: 'Pending',
+          start_date: new Date().toISOString().slice(0, 10),
           created_by: st.userId,
         });
         if (pErr) throw pErr;
+
+        if (adv > 0) {
+          await window.sb.from('payments').insert({
+            project_id: pid, customer_id: customerId,
+            invoice_no: `INV-${Date.now().toString().slice(-6)}`,
+            payment_label: 'Advance Payment',
+            amount: adv, payment_method: 'Advance',
+            transaction_ref: `ADV-${Date.now().toString().slice(-6)}`,
+            remarks: 'Initial advance received on project creation',
+            status: 'Paid',
+          });
+        }
 
         await window.sb.from('project_customers').insert({ project_id: pid, customer_id: customerId });
         const empIds = Array.from(document.querySelectorAll('.cp-emp-chk:checked')).map((x) => x.value);
         if (empIds.length) {
           await window.sb.from('project_assignments').insert(empIds.map((eid) => ({ project_id: pid, employee_id: eid })));
         }
-        await window.sb.from('project_history').insert({ project_id: pid, status: 'Pending', changed_by: st.currentUser?.name || 'Admin', note: 'Project created' });
+        await window.sb.from('project_history').insert({ project_id: pid, status: 'Deal Won (Completed)', changed_by: st.currentUser?.name || 'Admin', note: 'Project created — Deal Won completed automatically' });
         await S.logActivity(`Created project ${title} (${pid})`, pid);
         await S.loadAllData();
         st.cpClientMode = 'new';
@@ -1279,6 +1463,43 @@
         S.downloadTextFile(el.dataset.dlFile, `Sanctions File: ${el.dataset.dlFile}`);
       };
     });
+
+    if (document.getElementById('connectGmeetBtn')) document.getElementById('connectGmeetBtn').onclick = async () => {
+      try {
+        const res = await S.callGoogleMeetApi({ action: 'auth_url', redirectUri: window.location.origin });
+        if (res?.url) window.location.href = res.url;
+      } catch (err) { S.toast(`Google Meet Setup: ${err.message}`); }
+    };
+    if (document.getElementById('wsCompleteProjBtn')) document.getElementById('wsCompleteProjBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (!p) return;
+      try {
+        const { error } = await window.sb.from('projects').update({
+          status: 'Completed', approval_stage_index: 5, progress: 100, completed_at: new Date().toISOString(),
+        }).eq('id', p.id);
+        if (error) throw error;
+        await window.sb.from('project_history').insert({ project_id: p.id, status: 'Completed', changed_by: st.currentUser?.name || 'Admin', note: 'All stages & full payment verified' });
+        await S.logActivity(`Finalized project completion for ${p.title}`, p.id);
+        for (const cid of (p.customerIds || [])) await S.notify('customer', cid, 'Project Completed', `${p.title} is now marked Completed.`);
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Project Completed', `${p.title} is now marked Completed.`);
+        await S.loadAllData(); S.toast('Project marked as Completed!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('wsRaiseDocQueryBtn')) document.getElementById('wsRaiseDocQueryBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId);
+      if (!p) return;
+      const msg = window.prompt('Enter document query / missing document request for customer:');
+      if (!msg || !msg.trim()) return;
+      try {
+        const { error } = await window.sb.from('communications').insert({
+          project_id: p.id, sender_id: st.userId, sender_name: st.currentUser?.name || 'Administrator',
+          sender_role: 'admin', subject: 'Document Query / Modification Request', message: msg.trim(), status: 'Open',
+        });
+        if (error) throw error;
+        for (const cid of (p.customerIds || [])) await S.notify('customer', cid, 'Document Query', `${p.title}: ${msg.trim()}`);
+        await S.loadAllData(); S.toast('Query sent to customer!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
 
     document.querySelectorAll('[data-mflt]').forEach((el) => { el.onclick = () => { st.meetingFilter = el.dataset.mflt; render(); }; });
     document.querySelectorAll('[data-mtg-cancel]').forEach((el) => {

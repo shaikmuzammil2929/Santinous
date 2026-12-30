@@ -113,7 +113,87 @@
         </div>`;
     }
 
-    if (st.page === 'projectDetail' || st.page === 'projectDocsWorkspace') {
+    if (st.page === 'projectDetail') {
+      const p = myProjects.find((x) => x.id === st.selectedProjectId) || myProjects[0];
+      if (!p) return '<div class="card">Project not found.</div>';
+      const pFin = S.getProjectFinancials(p);
+      const pDocs = d.documents.filter((doc) => doc.customerVisible && doc.projectId === p.id);
+      const approvedDrawings = d.updateApprovals.filter((u) => u.projectId === p.id && u.customerVisible && u.status === 'Approved');
+      const pComms = d.queries.filter((q) => q.projectId === p.id);
+      const stageStates = [
+        { title: 'Deal Won', role: 'Admin', state: 'done', label: 'Completed' },
+        { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus },
+        { title: 'Documents Received', role: 'Customer', state: p.docsReceivedStatus === 'Completed' ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: p.docsReceivedStatus },
+        { title: 'Design in Progress', role: 'Team', state: p.designStatus === 'Approved' ? 'done' : 'active', label: p.designStatus },
+        { title: 'Client Approval', role: 'You', state: p.customerApprovalStatus === 'Approved' ? 'done' : (p.designStatus === 'Approved' ? 'review' : 'pending'), label: p.customerApprovalStatus },
+        { title: 'Completed', role: 'Admin', state: p.status === 'Completed' ? 'done' : 'pending', label: p.status === 'Completed' ? 'Completed' : 'Pending' },
+      ];
+      return `
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
+          <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
+        </div>
+
+        <div class="pipeline-stepper">
+          ${stageStates.map((s, idx) => `
+            <div class="step-node ${s.state}">
+              <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
+              <div class="step-meta"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
+            </div>`).join('')}
+        </div>
+
+        <div class="card">
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <h3 class="card-title">Documents & Queries</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc">${M.I('upload', 14)} Upload Documents</button>
+              <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Query</button>
+            </div>
+          </div>
+          <div class="list-stack">
+            ${pDocs.map((doc) => `<div class="list-row"><div class="row-icon">${M.I('documents', 15)}</div><div style="flex:1;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.uploadDate}</div></div><button type="button" class="chip" data-dl-file="${doc.id}">${M.I('download', 13)} Download</button></div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No documents uploaded yet.</div>'}
+          </div>
+          ${pComms.length ? `<div style="margin-top:10px;font-size:12.5px;background:#fffbeb;padding:10px;border-radius:10px;"><strong>Document Queries:</strong> ${pComms.map((q) => `${q.title}: ${q.desc}`).join(' | ')}</div>` : ''}
+        </div>
+
+        <div class="card">
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <h3 class="card-title">Approved Drawings for Your Review (${approvedDrawings.length})</h3>
+            <span class="status-pill ${p.customerApprovalStatus === 'Approved' ? 'st-green' : 'st-amber'}">${p.customerApprovalStatus}</span>
+          </div>
+          ${approvedDrawings.length ? `
+            <div class="list-stack">
+              ${approvedDrawings.map((u) => `
+                <div class="list-row" style="flex-wrap:wrap;">
+                  <div style="flex:1;min-width:180px;"><strong>Submission ${u.submissionNo || 1}: ${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${u.date} • ${u.remarks}</div></div>
+                  ${(u.attachedFiles || []).map((sp, i) => `<button type="button" class="chip" data-dl-path="${sp}">${M.I('download', 13)} Drawing ${i + 1}</button>`).join('')}
+                </div>`).join('')}
+            </div>
+            ${p.customerApprovalStatus !== 'Approved' ? `
+              <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                <button type="button" id="custApproveDesignBtn" class="btn-primary btn-sm">✓ Approve Design</button>
+                <button type="button" id="custRejectDesignBtn" class="chip" style="border-color:#fca5a5;color:#b91c1c;">Request Design Changes</button>
+              </div>
+            ` : `<div style="margin-top:10px;font-size:12.5px;color:#15803d;font-weight:700;">✓ You approved this design (${p.customerApprovalAt || ''}).</div>`}
+          ` : '<div style="font-size:13px;color:var(--text-500);">No Admin-approved drawings published yet.</div>'}
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:8px;">Payment Summary & History</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px;">
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:var(--text-500);">Total Value</div><strong>${S.inr(pFin.totalValue)}</strong></div>
+            <div style="background:#f0fdf4;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:#15803d;">Total Received</div><strong style="color:#15803d;">${S.inr(pFin.received)}</strong></div>
+            <div style="background:#fef2f2;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:#b91c1c;">Remaining Due</div><strong style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table"><thead><tr><th>PAYMENT</th><th>AMOUNT</th><th>DATE</th><th>STATUS</th></tr></thead><tbody>
+              ${pFin.txns.map((t, i) => `<tr><td><strong>${t.label || `Payment ${i + 1}`}</strong></td><td><strong>${S.inr(t.amount)}</strong></td><td>${t.date}</td><td><span class="status-pill st-green">Received</span></td></tr>`).join('') || '<tr><td colspan="4">No payments recorded yet.</td></tr>'}
+            </tbody></table>
+          </div>
+        </div>`;
+    }
+
+    if (st.page === 'projectDocsWorkspace') {
       return window.AdminPortal.renderProjectDocsWorkspace(user);
     }
 
@@ -233,6 +313,43 @@
     });
     document.querySelectorAll('[data-view-inv]').forEach((el) => { el.onclick = () => { st.modal = { type: 'invoice', paymentId: el.dataset.viewInv }; render(); }; });
     document.querySelectorAll('[data-pick-cq]').forEach((el) => { el.onclick = () => { st.selectedQueryId = el.dataset.pickCq; render(); }; });
+    document.querySelectorAll('[data-dl-path]').forEach((el) => {
+      el.onclick = async () => {
+        try { await S.downloadStorageFile(el.dataset.dlPath, el.dataset.dlPath.split('/').pop()); } catch (err) { S.toast(`Download error: ${err.message}`); }
+      };
+    });
+    if (document.getElementById('custApproveDesignBtn')) document.getElementById('custApproveDesignBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
+      if (!p) return;
+      try {
+        const { error } = await window.sb.from('projects').update({
+          customer_approval_status: 'Approved', customer_approval_at: new Date().toISOString(),
+          approval_stage_index: 5, progress: 90,
+        }).eq('id', p.id);
+        if (error) throw error;
+        await S.notify('admin', null, 'Customer Approved Design', `${user.name} approved the design for ${p.title}.`);
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Customer Approved Design', `${user.name} approved the design for ${p.title}.`);
+        await S.logActivity(`Customer ${user.name} approved design`, p.id);
+        await S.loadAllData(); S.toast('Design approved!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('custRejectDesignBtn')) document.getElementById('custRejectDesignBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
+      if (!p) return;
+      const reason = window.prompt('Enter reason / requested design changes:');
+      if (!reason || !reason.trim()) return S.toast('Please enter a reason for design changes.');
+      try {
+        const { error } = await window.sb.from('projects').update({
+          customer_approval_status: 'Revision Required', customer_approval_feedback: reason.trim(),
+          design_status: 'Revision Required', approval_stage_index: 3, progress: 65,
+        }).eq('id', p.id);
+        if (error) throw error;
+        await S.notify('admin', null, 'Customer Requested Changes', `${p.title}: ${reason.trim()}`);
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Customer Requested Changes', `${p.title}: ${reason.trim()}`);
+        await S.logActivity(`Customer requested design changes: ${reason.trim()}`, p.id);
+        await S.loadAllData(); S.toast('Change request sent to team!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
     if (document.getElementById('custChatSend')) document.getElementById('custChatSend').onclick = async () => {
       const q = d.queries.find((x) => x.id === st.selectedQueryId);
       const txt = document.getElementById('custChatInp').value.trim();

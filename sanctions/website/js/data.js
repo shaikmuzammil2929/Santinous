@@ -202,9 +202,21 @@
           scope: p.scope || '',
           type: p.project_type || 'Residential',
           value: Number(p.value || 0),
+          advanceReceived: Number(p.advance_received || 0),
           status: p.status,
           approvalStageIndex: p.approval_stage_index || 0,
           progress: p.progress || 0,
+          siteVisitStatus: p.site_visit_status || 'Pending',
+          siteVisitBy: p.site_visit_by || '',
+          siteVisitDate: p.site_visit_date ? p.site_visit_date.slice(0, 16).replace('T', ' ') : '',
+          siteVisitRemarks: p.site_visit_remarks || '',
+          docsReceivedStatus: p.docs_received_status || 'Pending',
+          docsReceivedAt: p.docs_received_at ? p.docs_received_at.slice(0, 16).replace('T', ' ') : '',
+          designStatus: p.design_status || 'Pending',
+          customerApprovalStatus: p.customer_approval_status || 'Pending',
+          customerApprovalAt: p.customer_approval_at ? p.customer_approval_at.slice(0, 16).replace('T', ' ') : '',
+          customerApprovalFeedback: p.customer_approval_feedback || '',
+          completedAt: p.completed_at ? p.completed_at.slice(0, 16).replace('T', ' ') : '',
           startDate: p.start_date || '',
           expectedCompletion: p.expected_completion || '',
           createdDate: (p.created_at || '').slice(0, 10),
@@ -242,6 +254,8 @@
           submittedBy: u.submitted_by_name,
           submittedByRole: u.submitter_role,
           submissionType: u.submission_type,
+          submissionNo: Number(u.submission_no || 1),
+          customerVisible: Boolean(u.customer_visible),
           title: u.title,
           remarks: u.description,
           attachedFiles: Array.isArray(u.attached_paths) ? u.attached_paths : [],
@@ -288,7 +302,9 @@
           startTime: m.start_time,
           endTime: m.end_time,
           mode: m.mode,
-          locationOrLink: m.location_or_link || '',
+          locationOrLink: m.google_meet_link || m.location_or_link || '',
+          googleEventId: m.google_event_id || '',
+          googleMeetLink: m.google_meet_link || '',
           status: m.status,
           employeeIds: Array.isArray(m.participant_ids) ? m.participant_ids : [],
         }));
@@ -309,6 +325,8 @@
           projectId: p.project_id,
           customerId: p.customer_id,
           invoiceNo: p.invoice_no,
+          label: p.payment_label || 'Payment',
+          remarks: p.remarks || '',
           amount: Number(p.amount || 0),
           method: p.payment_method,
           ref: p.transaction_ref || '',
@@ -415,6 +433,34 @@
       }
       if (!resp.ok) throw new Error(json.error || `Server error (${resp.status})`);
       return json;
+    },
+
+    async callGoogleMeetApi(payload) {
+      let { data: sess } = await window.sb.auth.getSession();
+      let token = sess?.session?.access_token;
+      if (!token) {
+        const refreshed = await window.sb.auth.refreshSession().catch(() => ({ data: null }));
+        token = refreshed?.data?.session?.access_token;
+      }
+      if (!token) throw new Error('No active session token. Please log out and log in again.');
+      const resp = await fetch('/api/google-meet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(json.error || `Google Meet API error (${resp.status})`);
+      return json;
+    },
+
+    getProjectFinancials(p) {
+      if (!p) return { totalValue: 0, received: 0, remaining: 0, isPaidFull: false, txns: [] };
+      const txns = this.state.data.payments.filter((pay) => pay.projectId === p.id);
+      const totalValue = Number(p.value || 0);
+      const received = txns.filter((t) => t.status === 'Paid' || t.status === 'Received').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const remaining = Math.max(0, totalValue - received);
+      const isPaidFull = totalValue > 0 ? remaining <= 0 : true;
+      return { totalValue, received, remaining, isPaidFull, txns };
     },
 
     async uploadFileToStorage(file, projectId) {

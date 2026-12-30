@@ -141,43 +141,75 @@
       if (!p) return '<div class="card">Project not found or not assigned to you.</div>';
       const client = d.users.find((u) => p.customerIds.includes(u.id));
       const pDocs = d.documents.filter((doc) => doc.projectId === p.id);
+      const pSubs = d.updateApprovals.filter((u) => u.projectId === p.id);
       return `
         <div class="page-head">
           <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
           <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
         </div>
+
         <div class="card">
           <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
             ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
             <div style="flex:1;min-width:0;">
               <div style="font-size:11.5px;color:var(--text-400);font-weight:700;">${p.id} • ${p.type}</div>
               <div style="font-size:13px;color:var(--text-700);">Site: <strong>${p.assignedSite || p.location}</strong> • Client: <strong>${client?.name || 'Client'}</strong></div>
-              <div style="font-size:12px;color:var(--text-500);">Responsibility: <strong>${user.responsibility || user.designation}</strong> • Drawings: ${p.drawingStatus} • Docs: ${p.documentStatus}</div>
+              <div style="font-size:12px;color:var(--text-500);">Site Visit: <strong>${p.siteVisitStatus}</strong> • Docs: <strong>${p.docsReceivedStatus}</strong> • Design: <strong>${p.designStatus}</strong></div>
             </div>
           </div>
-          <div style="font-size:13px;font-weight:800;margin-bottom:6px;">Project Progress Timeline (${p.progress}%)</div>
           ${window.AdminPortal.renderTimeline(p.approvalStageIndex || 0, p.status === 'On Hold')}
         </div>
 
         <div class="card">
-          <div class="card-title-row"><h3 class="card-title">Project Actions</h3></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-primary btn-sm" data-open-modal="empUploadDoc">${M.I('upload', 14)} Upload Document</button>
-            <button type="button" class="btn-primary btn-sm" data-open-modal="empUploadDrw">${M.I('drawings', 14)} Upload Drawing</button>
-            <button type="button" class="chip" data-open-modal="empSubmitUpdate">${M.I('approvals', 14)} Submit Project Update</button>
-            <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Query</button>
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <h3 class="card-title">Stage 2: Update Site Visit Status</h3>
+            <span class="status-pill ${p.siteVisitStatus === 'Completed' ? 'st-green' : 'st-amber'}">${p.siteVisitStatus}</span>
+          </div>
+          ${p.siteVisitStatus === 'Completed' ? `
+            <p style="font-size:13px;margin:0;color:#15803d;">✓ Site Visit Completed by <strong>${p.siteVisitBy || user.name}</strong> (${p.siteVisitDate || ''}) — ${p.siteVisitRemarks || ''}</p>
+          ` : `
+            <div class="form-grid-2">
+              <div class="input-group"><select id="svStatusSel"><option value="Completed">Completed</option><option value="Not Completed">Not Completed</option></select></div>
+              <div class="input-group"><input id="svDateInp" type="date" value="${todayStr}" /></div>
+            </div>
+            <textarea id="svRemInp" class="textarea-box" placeholder="Visit remarks & observations..." style="margin-bottom:10px;"></textarea>
+            <button type="button" id="empSaveSiteVisitBtn" class="btn-primary btn-sm">Save Site Visit Update</button>
+          `}
+        </div>
+
+        <div class="card">
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <h3 class="card-title">Design & Drawing Submissions (${pSubs.length})</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate">${M.I('drawings', 14)} Upload Design / Submit for Approval</button>
+              <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Document Query</button>
+            </div>
+          </div>
+          <div class="list-stack">
+            ${pSubs.map((u) => {
+              const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
+              return `
+                <div class="list-row" style="flex-wrap:wrap;">
+                  <div style="flex:1;min-width:200px;">
+                    <strong>Submission ${u.submissionNo || 1}: ${u.title}</strong>
+                    <div style="font-size:11.5px;color:var(--text-500);">${u.date} ${u.time || ''} • ${u.remarks}</div>
+                    ${u.adminRemarks ? `<div style="font-size:12px;color:#b91c1c;margin-top:4px;"><strong>Admin Feedback:</strong> ${u.adminRemarks}</div>` : ''}
+                  </div>
+                  <span class="status-pill ${pill}">${u.status}</span>
+                  ${u.status === 'Rejected' || u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Upload Revised Drawing</button>` : ''}
+                </div>`;
+            }).join('') || '<div style="font-size:13px;color:var(--text-500);">No drawing submissions yet.</div>'}
           </div>
         </div>
 
         <div class="card">
-          <h3 class="card-title" style="margin-bottom:10px;">Uploaded Documents & Drawings (${pDocs.length})</h3>
+          <h3 class="card-title" style="margin-bottom:10px;">Project Documents & Drawings (${pDocs.length})</h3>
           <div class="list-stack">
             ${pDocs.map((doc) => `
               <div class="list-row">
                 <div class="row-icon">${doc.kind === 'drawing' ? M.I('drawings', 15) : M.I('documents', 15)}</div>
-                <div style="flex:1;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.type} • ${doc.version} • By ${doc.uploadedBy}</div></div>
-                <span class="status-pill ${doc.status === 'Approved' ? 'st-green' : 'st-amber'}">${doc.status}</span>
-                <button type="button" class="chip" data-dl-ed="${doc.name}">${M.I('download', 13)} Download</button>
+                <div style="flex:1;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.type} • By ${doc.uploadedBy}</div></div>
+                <button type="button" class="chip" data-dl-ed="${doc.id}">${M.I('download', 13)} Download</button>
               </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No files uploaded for this project yet.</div>'}
           </div>
         </div>`;
@@ -403,6 +435,39 @@
         if (error) throw error;
         await S.loadAllData(); S.toast('Checked Out!'); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('empSaveSiteVisitBtn')) document.getElementById('empSaveSiteVisitBtn').onclick = async () => {
+      const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
+      if (!p) return;
+      const svStatus = document.getElementById('svStatusSel').value;
+      const svDate = document.getElementById('svDateInp').value;
+      const svRem = document.getElementById('svRemInp').value.trim();
+      if (!svRem) return S.toast('Please enter visit remarks');
+      const btn = document.getElementById('empSaveSiteVisitBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        await window.sb.from('site_visits').insert({
+          project_id: p.id, submitted_by: user.name, visit_date: svDate,
+          visit_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), notes: svRem,
+        });
+        const updates = {
+          site_visit_status: svStatus, site_visit_by: user.name,
+          site_visit_date: new Date().toISOString(), site_visit_remarks: svRem,
+        };
+        if (svStatus === 'Completed') {
+          updates.approval_stage_index = Math.max(p.approvalStageIndex || 0, 2);
+          updates.progress = Math.max(p.progress || 0, 34);
+        }
+        const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+        if (error) throw error;
+        await S.logActivity(`Site Visit marked ${svStatus} by ${user.name}`, p.id);
+        await S.notify('admin', null, `Site Visit ${svStatus}`, `${p.title}: ${svRem}`);
+        for (const cid of (p.customerIds || [])) await S.notify('customer', cid, `Site Visit ${svStatus}`, `${p.title}: Please upload required documents.`);
+        await S.loadAllData(); S.toast('Site visit status saved!'); render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Save Site Visit Update';
+      }
     };
     if (document.getElementById('empExpSubmitBtn')) document.getElementById('empExpSubmitBtn').onclick = async () => {
       const projectId = document.getElementById('expProj').value;

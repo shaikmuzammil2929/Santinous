@@ -160,9 +160,9 @@
             <div class="input-group"><input id="smStart" value="11:00 AM" placeholder="Start Time" /></div>
             <div class="input-group"><input id="smEnd" value="12:00 PM" placeholder="End Time" /></div>
           </div>
-          <div class="input-group"><input id="smLoc" placeholder="Location or Online Meeting Link" value="https://meet.google.com/sanctions-sync" /></div>
+          <div class="input-group"><input id="smLoc" placeholder="Office Location (for In-Person) — Google Meet link auto-generated for Online" /></div>
           <textarea id="smDesc" class="textarea-box" placeholder="Meeting description..." style="margin-bottom:10px;"></textarea>
-          <button type="button" id="mSaveBtn" class="btn-primary">Schedule Meeting</button>
+          <button type="button" id="mSaveBtn" class="btn-primary">Schedule Meeting & Generate Google Meet</button>
         </div></div>`;
     }
 
@@ -179,6 +179,29 @@
             <button type="button" id="ruAppBtn" class="btn-primary" style="flex:1;">Approve & Publish</button>
             <button type="button" id="ruRejBtn" class="btn-outline btn-danger" style="flex:1;">Reject</button>
           </div>
+        </div></div>`;
+    }
+
+    if (typeof m === 'object' && m.type === 'updatePayment' && isAdmin) {
+      const pr = d.projects.find((p) => p.id === m.projectId); if (!pr) return '';
+      const cust = d.users.find((u) => (pr.customerIds || []).includes(u.id));
+      const pFin = S.getProjectFinancials(pr);
+      return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Update Payment — ${pr.title}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div style="font-size:12.5px;background:#f8fafc;padding:10px;border-radius:10px;margin-bottom:10px;">
+            <div><strong>Customer:</strong> ${cust?.name || 'Client'}</div>
+            <div><strong>Total Value:</strong> ${S.inr(pFin.totalValue)} • <strong>Received:</strong> <span style="color:#15803d;">${S.inr(pFin.received)}</span> • <strong>Due:</strong> <span style="color:#b91c1c;">${S.inr(pFin.remaining)}</span></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="input-group"><input id="upAmt" type="number" min="1" max="${pFin.remaining}" placeholder="New Payment Amount (₹) *" /></div>
+            <div class="input-group"><input id="upDate" type="date" value="${new Date().toISOString().slice(0, 10)}" /></div>
+            <div class="input-group"><select id="upMethod"><option>UPI</option><option>NEFT / RTGS</option><option>Bank Transfer</option><option>Cheque</option><option>Cash</option></select></div>
+            <div class="input-group"><input id="upRef" value="TXN-${Date.now().toString().slice(-6)}" placeholder="Transaction Reference *" /></div>
+          </div>
+          <div class="input-group"><input id="upRem" placeholder="Payment Remarks (optional)" /></div>
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:10px;">Remaining Due After Payment: <span id="upRemAfter" style="color:#b91c1c;">${S.inr(pFin.remaining)}</span></div>
+          <button type="button" id="mSaveBtn" class="btn-primary" ${pFin.remaining <= 0 ? 'disabled' : ''}>${pFin.remaining <= 0 ? 'Fully Paid' : 'Record Payment'}</button>
         </div></div>`;
     }
 
@@ -239,12 +262,12 @@
       const isDrw = m === 'empUploadDrw';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Upload ${isDrw ? 'Drawing' : 'Document'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="udFileInp" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.dwg" /></div>
+          <div class="card-title-row"><strong>Upload ${isDrw ? 'Drawing(s)' : 'Document(s)'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="udFileInp" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.dwg" /></div>
           <div class="input-group"><input id="udName" placeholder="${isDrw ? 'Drawing Name (optional, defaults to file name)' : 'Document Name (optional)'}" /></div>
-          <div class="input-group"><input id="udType" value="${isDrw ? 'Architectural Drawing' : 'Property Document'}" placeholder="Category / Type" /></div>
+          <div class="input-group"><input id="udType" value="${isDrw ? 'Architectural Drawing' : 'Project Document'}" placeholder="Category / Type" /></div>
           ${isDrw ? '<div class="form-grid-2"><div class="input-group"><input id="udDrwNo" value="DRW-A-101" placeholder="Drawing Number" /></div><div class="input-group"><input id="udVer" value="Rev 1" placeholder="Revision" /></div></div>' : ''}
-          <textarea id="udDesc" class="textarea-box" placeholder="Description..." style="margin-bottom:10px;"></textarea>
+          <textarea id="udDesc" class="textarea-box" placeholder="Description / Remarks..." style="margin-bottom:10px;"></textarea>
           <button type="button" id="mSaveBtn" class="btn-primary">Upload to Supabase Storage</button>
         </div></div>`;
     }
@@ -252,14 +275,14 @@
     if (m === 'empSubmitUpdate') {
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Submit Project Update</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div class="input-group"><input id="suTitle" placeholder="Submission Title *" /></div>
+          <div class="card-title-row"><strong>Submit Drawing / Design for Admin Approval</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div class="input-group"><input id="suTitle" placeholder="Drawing / Submission Title *" /></div>
           <div class="form-grid-2">
-            <div class="input-group"><select id="suType"><option>Document</option><option>Drawing</option><option>Site Visit</option></select></div>
-            <div class="input-group"><input id="suFile" placeholder="Attached File Name (e.g. Plan_v2.pdf)" /></div>
+            <div class="input-group"><select id="suType"><option>Drawing</option><option>Design</option><option>Document</option></select></div>
+            <div class="input-group"><input id="suFileInp" type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.dwg" /></div>
           </div>
-          <textarea id="suRem" class="textarea-box" placeholder="Describe completed work..." style="margin-bottom:10px;"></textarea>
-          <button type="button" id="mSaveBtn" class="btn-primary">Submit for Tasks Approval</button>
+          <textarea id="suRem" class="textarea-box" placeholder="Submission remarks..." style="margin-bottom:10px;"></textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Submit for Admin Approval</button>
         </div></div>`;
     }
 
@@ -267,11 +290,11 @@
       const u = d.updateApprovals.find((x) => x.id === m.updateId); if (!u) return '';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Revise & Resubmit</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div style="font-size:12px;background:#eff6ff;color:#1d4ed8;padding:8px;border-radius:8px;margin-bottom:10px;"><strong>Reviewer Instructions:</strong> ${u.adminRemarks}</div>
-          <div class="input-group"><input id="rsFile" value="${(u.attachedFiles || [])[0] || ''}" placeholder="Updated File Name" /></div>
-          <textarea id="rsRem" class="textarea-box" style="margin-bottom:10px;">${u.remarks}</textarea>
-          <button type="button" id="mSaveBtn" class="btn-primary">Resubmit Update</button>
+          <div class="card-title-row"><strong>Upload Revised Drawing (Next Submission)</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <div style="font-size:12px;background:#eff6ff;color:#1d4ed8;padding:8px;border-radius:8px;margin-bottom:10px;"><strong>Admin Feedback:</strong> ${u.adminRemarks}</div>
+          <div class="input-group"><input id="rsFileInp" type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.dwg" /></div>
+          <textarea id="rsRem" class="textarea-box" placeholder="Revision remarks..." style="margin-bottom:10px;">${u.remarks}</textarea>
+          <button type="button" id="mSaveBtn" class="btn-primary">Submit Revised Drawing</button>
         </div></div>`;
     }
 
@@ -651,6 +674,13 @@
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
 
+    if (document.getElementById('upAmt')) document.getElementById('upAmt').oninput = (e) => {
+      const pr = st.data.projects.find((p) => p.id === st.modal?.projectId);
+      const rem = S.getProjectFinancials(pr).remaining;
+      const val = Math.max(0, Number(e.target.value || 0));
+      if (document.getElementById('upRemAfter')) document.getElementById('upRemAfter').textContent = S.inr(Math.max(0, rem - val));
+    };
+
     if (document.getElementById('mSaveBtn')) document.getElementById('mSaveBtn').onclick = async () => {
       const m = st.modal;
       const d = st.data;
@@ -660,80 +690,153 @@
         if (m === 'scheduleMeeting' && role === 'admin') {
           const title = document.getElementById('smTitle').value.trim(); if (!title) throw new Error('Enter meeting title');
           const projId = document.getElementById('smProj').value; if (!projId) throw new Error('Select a project to discuss');
+          const custId = document.getElementById('smCust').value || null;
           const checkedEmps = Array.from(document.querySelectorAll('.sm-emp-chk:checked')).map((x) => x.value);
           const dropEmp = document.getElementById('smEmpDrop')?.value;
           const empIds = Array.from(new Set([...checkedEmps, ...(dropEmp ? [dropEmp] : [])]));
+          const mode = document.getElementById('smMode').value;
+          const meetingDate = document.getElementById('smDate').value;
+          const startTime = document.getElementById('smStart').value;
+          const endTime = document.getElementById('smEnd').value;
+          const desc = document.getElementById('smDesc').value;
+          let locOrLink = document.getElementById('smLoc').value.trim();
+          let googleEventId = null;
+          let googleMeetLink = null;
+
+          if (mode.includes('Online')) {
+            const attendeeEmails = [
+              custId ? d.users.find((u) => u.id === custId)?.email : null,
+              ...empIds.map((eid) => d.users.find((u) => u.id === eid)?.email),
+            ].filter(Boolean);
+            const gm = await S.callGoogleMeetApi({
+              action: 'create_event', title, description: desc, meetingDate, startTime, endTime, attendeeEmails,
+            });
+            googleEventId = gm.eventId;
+            googleMeetLink = gm.meetLink;
+            locOrLink = gm.meetLink;
+          }
+
           const { error } = await window.sb.from('meetings').insert({
-            project_id: projId,
-            customer_id: document.getElementById('smCust').value || null,
-            title,
-            description: document.getElementById('smDesc').value,
-            meeting_date: document.getElementById('smDate').value,
-            start_time: document.getElementById('smStart').value,
-            end_time: document.getElementById('smEnd').value,
-            mode: document.getElementById('smMode').value,
-            location_or_link: document.getElementById('smLoc').value,
+            project_id: projId, customer_id: custId, title, description: desc,
+            meeting_date: meetingDate, start_time: startTime, end_time: endTime,
+            mode, location_or_link: locOrLink, google_event_id: googleEventId, google_meet_link: googleMeetLink,
             participant_ids: empIds,
           });
           if (error) throw error;
+        } else if (typeof m === 'object' && m.type === 'updatePayment' && role === 'admin') {
+          const pr = d.projects.find((p) => p.id === m.projectId); if (!pr) throw new Error('Project not found');
+          const pFin = S.getProjectFinancials(pr);
+          const amt = Number(document.getElementById('upAmt').value || 0);
+          const ref = document.getElementById('upRef').value.trim();
+          if (amt <= 0) throw new Error('Payment amount must be greater than 0.');
+          if (amt > pFin.remaining) throw new Error(`Amount exceeds remaining due (${S.inr(pFin.remaining)}).`);
+          if (ref && d.payments.some((x) => x.ref && x.ref.toLowerCase() === ref.toLowerCase())) {
+            throw new Error(`Duplicate transaction reference: ${ref}`);
+          }
+          const custId = (pr.customerIds || [])[0] || null;
+          const label = `Payment ${pFin.txns.length + 1}`;
+          const { error } = await window.sb.from('payments').insert({
+            project_id: pr.id, customer_id: custId,
+            invoice_no: `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+            payment_label: label,
+            amount: amt,
+            payment_date: document.getElementById('upDate').value,
+            payment_method: document.getElementById('upMethod').value,
+            transaction_ref: ref,
+            remarks: document.getElementById('upRem').value.trim(),
+            status: 'Paid',
+          });
+          if (error) throw error;
+          if (custId) await S.notify('customer', custId, 'Payment Recorded', `${label} of ${S.inr(amt)} received for ${pr.title}.`);
+          await S.logActivity(`Recorded ${label} (${S.inr(amt)})`, pr.id);
         } else if (m === 'addPayment' && role === 'admin') {
           const { error } = await window.sb.from('payments').insert({
             project_id: document.getElementById('pmProj').value,
             customer_id: document.getElementById('pmCust').value || null,
             invoice_no: `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+            payment_label: 'Payment',
             amount: Number(document.getElementById('pmAmt').value || 0),
             payment_method: document.getElementById('pmMethod').value,
             transaction_ref: document.getElementById('pmRef').value,
           });
           if (error) throw error;
         } else if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
-          const file = document.getElementById('udFileInp')?.files?.[0];
-          if (!file) throw new Error('Please select a file to upload.');
+          const files = Array.from(document.getElementById('udFileInp')?.files || []);
+          if (!files.length) throw new Error('Please select at least one file to upload.');
           const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
           if (!pr) throw new Error('No project selected.');
-          const storagePath = await S.uploadFileToStorage(file, pr.id);
-          const docName = document.getElementById('udName').value.trim() || file.name;
-          const { error } = await window.sb.from('documents').insert({
-            project_id: pr.id,
-            name: docName,
-            kind: m === 'empUploadDrw' ? 'drawing' : 'document',
-            category: document.getElementById('udType').value,
-            drawing_number: document.getElementById('udDrwNo')?.value || null,
-            revision: document.getElementById('udVer')?.value || 'Rev 1',
-            file_type: file.type || file.name.split('.').pop(),
-            file_size: file.size,
-            storage_path: storagePath,
-            description: document.getElementById('udDesc')?.value || '',
-            uploaded_by: user.id,
-            uploaded_by_name: user.name,
-            customer_visible: true,
-          });
-          if (error) throw error;
-          await S.logActivity(`Uploaded ${docName}`, pr.id);
+          for (const file of files) {
+            const storagePath = await S.uploadFileToStorage(file, pr.id);
+            const docName = files.length === 1 && document.getElementById('udName').value.trim() ? document.getElementById('udName').value.trim() : file.name;
+            const { error } = await window.sb.from('documents').insert({
+              project_id: pr.id, name: docName, kind: m === 'empUploadDrw' ? 'drawing' : 'document',
+              category: document.getElementById('udType').value,
+              drawing_number: document.getElementById('udDrwNo')?.value || null,
+              revision: document.getElementById('udVer')?.value || 'Rev 1',
+              file_type: file.type || file.name.split('.').pop(),
+              file_size: file.size, storage_path: storagePath,
+              description: document.getElementById('udDesc')?.value || '',
+              uploaded_by: user.id, uploaded_by_name: user.name, customer_visible: true,
+            });
+            if (error) throw error;
+            await S.logActivity(`Uploaded ${docName}`, pr.id);
+          }
+          if (m === 'custUploadDoc') {
+            await window.sb.from('projects').update({
+              docs_received_status: 'Completed', docs_received_at: new Date().toISOString(),
+              approval_stage_index: Math.max(pr.approvalStageIndex || 0, 2),
+              progress: Math.max(pr.progress || 0, 50),
+            }).eq('id', pr.id);
+            await S.notify('admin', null, 'Customer Documents Received', `${user.name} uploaded documents for ${pr.title}.`);
+            for (const eid of (pr.employeeIds || [])) await S.notify('employee', eid, 'Documents Received', `Customer uploaded documents for ${pr.title}.`);
+          }
         } else if (m === 'empSubmitUpdate') {
           const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
           if (!pr) throw new Error('No project selected.');
-          const title = document.getElementById('suTitle').value.trim() || 'Project Update';
-          const fileName = document.getElementById('suFile').value.trim();
+          const title = document.getElementById('suTitle').value.trim() || 'Drawing Submission';
+          const files = Array.from(document.getElementById('suFileInp')?.files || []);
+          const paths = [];
+          for (const f of files) {
+            const sp = await S.uploadFileToStorage(f, pr.id);
+            paths.push(sp);
+            await window.sb.from('documents').insert({
+              project_id: pr.id, name: f.name, kind: 'drawing', category: 'Design Submission',
+              file_type: f.type || f.name.split('.').pop(), file_size: f.size, storage_path: sp,
+              uploaded_by: user.id, uploaded_by_name: user.name, customer_visible: false,
+            });
+          }
+          const nextNo = d.updateApprovals.filter((x) => x.projectId === pr.id).length + 1;
           const { error } = await window.sb.from('task_submissions').insert({
-            project_id: pr.id,
-            submitter_id: user.id,
-            submitted_by_name: user.name,
-            submitter_role: user.role,
-            submission_type: document.getElementById('suType').value,
-            title,
-            description: document.getElementById('suRem').value.trim(),
-            attached_paths: fileName ? [fileName] : [],
-            status: 'Pending',
+            project_id: pr.id, submitter_id: user.id, submitted_by_name: user.name, submitter_role: user.role,
+            submission_type: document.getElementById('suType').value, submission_no: nextNo,
+            customer_visible: false, title, description: document.getElementById('suRem').value.trim(),
+            attached_paths: paths, status: 'Pending',
           });
           if (error) throw error;
-          await S.notify('admin', null, 'New Task Approval Submission', `${user.name} submitted "${title}".`);
+          await window.sb.from('projects').update({
+            design_status: 'Awaiting Approval', approval_stage_index: 3, progress: Math.max(pr.progress || 0, 65),
+          }).eq('id', pr.id);
+          await S.notify('admin', null, `Submission ${nextNo} Awaiting Approval`, `${user.name} submitted "${title}" for ${pr.title}.`);
         } else if (typeof m === 'object' && m.type === 'resubmitUpdate') {
-          const { error } = await window.sb.from('task_submissions').update({
+          const orig = d.updateApprovals.find((x) => x.id === m.updateId);
+          const pr = d.projects.find((p) => p.id === orig?.projectId) || d.projects[0];
+          const files = Array.from(document.getElementById('rsFileInp')?.files || []);
+          const paths = [];
+          for (const f of files) {
+            const sp = await S.uploadFileToStorage(f, pr.id);
+            paths.push(sp);
+          }
+          const nextNo = d.updateApprovals.filter((x) => x.projectId === pr.id).length + 1;
+          const { error } = await window.sb.from('task_submissions').insert({
+            project_id: pr.id, submitter_id: user.id, submitted_by_name: user.name, submitter_role: user.role,
+            submission_type: orig?.submissionType || 'Drawing', submission_no: nextNo,
+            customer_visible: false, title: `${orig?.title || 'Revised Drawing'} (Rev)`,
             description: document.getElementById('rsRem').value.trim(),
-            status: 'Pending',
-          }).eq('id', m.updateId);
+            attached_paths: paths, status: 'Pending',
+          });
           if (error) throw error;
+          await window.sb.from('projects').update({ design_status: 'Awaiting Approval' }).eq('id', pr.id);
+          await S.notify('admin', null, `Revised Submission ${nextNo}`, `${user.name} uploaded revised drawing for ${pr.title}.`);
         } else if (m === 'raiseQuery') {
           const title = document.getElementById('rqTitle').value.trim(); if (!title) throw new Error('Enter query title');
           const { error } = await window.sb.from('communications').insert({
@@ -779,6 +882,17 @@
             st.userId = uid;
             st.currentUser = prof;
             showSplash = false;
+            const qs = new URLSearchParams(window.location.search);
+            if (qs.get('state') === 'gmeet_oauth' && qs.get('code') && ['admin', 'employer'].includes(prof.role)) {
+              await S.callGoogleMeetApi({ action: 'exchange_code', code: qs.get('code'), redirectUri: window.location.origin })
+                .then((r) => S.toast(`Google Meet connected (${r.email || 'OK'})!`))
+                .catch((err) => S.toast(`Google Meet Error: ${err.message}`));
+              window.history.replaceState({}, '', '/');
+              st.page = 'meetings';
+            }
+            if (['admin', 'employer'].includes(prof.role)) {
+              S.callGoogleMeetApi({ action: 'status' }).then((s) => { st.googleMeetStatus = s; }).catch(() => {});
+            }
             await S.loadAllData().catch((err) => S.toast(err.message));
             S.subscribeRealtime(render);
           }
