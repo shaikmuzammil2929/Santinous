@@ -83,9 +83,9 @@ module.exports = async function handler(req, res) {
       client_id: clientId,
       redirect_uri: rUri,
       response_type: 'code',
-      scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email',
+      scope: 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email',
       access_type: 'offline',
-      prompt: 'consent',
+      prompt: 'consent select_account',
       state: 'gmeet_oauth',
     });
     return res.status(200).json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` });
@@ -200,7 +200,14 @@ module.exports = async function handler(req, res) {
       });
       const ev = await calResp.json();
       if (!calResp.ok) {
-        return res.status(400).json({ error: ev.error?.message || 'Google Calendar event creation failed' });
+        const msg = ev.error?.message || 'Google Calendar event creation failed';
+        if (msg.toLowerCase().includes('insufficient')) {
+          await adminClient.from('google_integrations').delete().eq('id', 'default');
+          return res.status(400).json({
+            error: 'Saved Google token is missing Calendar permission. Click "Connect Google Meet Now" above and tick the Google Calendar checkbox.',
+          });
+        }
+        return res.status(400).json({ error: msg });
       }
       const meetLink = ev.hangoutLink || ev.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri || '';
       if (!meetLink) return res.status(400).json({ error: 'Google Calendar event created but no Meet link was returned.' });
