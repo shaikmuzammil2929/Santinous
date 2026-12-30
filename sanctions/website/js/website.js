@@ -885,13 +885,20 @@
             const qs = new URLSearchParams(window.location.search);
             if (qs.get('state') === 'gmeet_oauth' && qs.get('code') && ['admin', 'employer'].includes(prof.role)) {
               await S.callGoogleMeetApi({ action: 'exchange_code', code: qs.get('code'), redirectUri: window.location.origin })
-                .then((r) => { st.gmeetError = null; S.toast(`Google Meet connected (${r.email || 'OK'})!`); })
+                .then((r) => {
+                  st.gmeetError = null;
+                  st.googleMeetStatus = { connected: true, email: r.email || 'Connected' };
+                  S.toast(`Google Meet connected (${r.email || 'OK'})!`);
+                })
                 .catch((err) => { st.gmeetError = err.message; S.toast(`Google Meet Error: ${err.message}`); });
               window.history.replaceState({}, '', '/');
               st.page = 'meetings';
             }
             if (['admin', 'employer'].includes(prof.role)) {
-              S.callGoogleMeetApi({ action: 'status' }).then((s) => { st.googleMeetStatus = s; }).catch(() => {});
+              S.callGoogleMeetApi({ action: 'status' }).then((s) => {
+                st.googleMeetStatus = s;
+                if (st.page === 'meetings') render();
+              }).catch(() => {});
             }
             await S.loadAllData().catch((err) => S.toast(err.message));
             S.subscribeRealtime(render);
