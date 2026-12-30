@@ -108,6 +108,11 @@ module.exports = async function handler(req, res) {
     });
     const tokJson = await tokResp.json();
     if (!tokResp.ok) return res.status(400).json({ error: tokJson.error_description || tokJson.error || 'Token exchange failed' });
+    if (!String(tokJson.scope || '').includes('calendar')) {
+      return res.status(400).json({
+        error: 'Google Calendar permission was not granted. Click Reconnect and make sure to CHECK the Google Calendar checkbox on the consent screen.',
+      });
+    }
 
     let connectedEmail = null;
     if (tokJson.access_token) {
