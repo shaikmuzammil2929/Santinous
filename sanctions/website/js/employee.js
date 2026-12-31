@@ -154,7 +154,7 @@
               { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
               { idx: 2, label: 'Documents', val: hasDocs ? 'Received' : 'Pending', editable: false },
               { idx: 3, label: 'Site Designs', val: p.designStatus || 'Pending', editable: true },
-              { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending'), editable: false },
+              { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus || 'Pending', editable: false },
               { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
             ];
             return `
@@ -176,6 +176,7 @@
                         </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}
                         ${s.idx === 2 && custDocs.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${custDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:var(--green-50);" data-dl-ed="${doc.id}">${M.I('download', 12)} Download ${doc.name}</button>`).join('')}</div>` : ''}
                         ${s.idx === 3 && siteDrawings.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#eff6ff;" data-dl-ed="${doc.id}">${M.I('drawings', 12)} ${doc.name}</button>`).join('')}</div>` : ''}
+                        ${s.idx === 4 && p.customerApprovalFeedback ? `<div style="width:100%;font-size:12px;color:#b91c1c;background:#fef2f2;padding:6px 10px;border-radius:8px;margin-top:4px;"><strong>Client Rejection Reason:</strong> ${p.customerApprovalFeedback}</div>` : ''}
                       </div>
                     </div>`;
                 }).join('')}

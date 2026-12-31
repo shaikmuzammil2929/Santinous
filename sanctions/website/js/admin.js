@@ -1169,8 +1169,8 @@
       },
       {
         title: 'Client Approval', role: 'Customer',
-        state: p.customerApprovalStatus === 'Approved' ? 'done' : p.customerApprovalStatus === 'Revision Required' ? 'revision' : p.designStatus === 'Approved' ? 'review' : 'pending',
-        label: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.designStatus === 'Approved' ? 'Awaiting Customer' : p.customerApprovalStatus || 'Pending'), date: p.customerApprovalAt || '—',
+        state: p.customerApprovalStatus === 'Approved' ? 'done' : (p.customerApprovalStatus === 'Rejected' || p.customerApprovalStatus === 'Revision Required') ? 'revision' : p.designStatus === 'Approved' ? 'review' : 'pending',
+        label: p.customerApprovalStatus === 'Approved' ? 'Approved' : (p.customerApprovalStatus === 'Rejected' ? 'Rejected' : p.designStatus === 'Approved' ? 'Awaiting Customer' : p.customerApprovalStatus || 'Pending'), date: p.customerApprovalAt || '—',
       },
       {
         title: 'Completed', role: 'Admin',
@@ -1202,6 +1202,12 @@
             </div>
           </div>`).join('')}
       </div>
+      ${p.customerApprovalStatus === 'Rejected' && p.customerApprovalFeedback ? `
+        <div class="card" style="background:#fef2f2;border:1px solid #fecaca;margin-bottom:14px;">
+          <strong style="font-size:13.5px;color:#b91c1c;">✕ Client Approval Rejected</strong>
+          <div style="font-size:12.5px;color:#991b1b;margin-top:4px;"><strong>Customer Reason:</strong> ${p.customerApprovalFeedback}</div>
+        </div>
+      ` : ''}
       ${custDocs.length ? `
         <div class="card" style="background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:14px;">
           <div class="card-title-row" style="margin-bottom:8px;">

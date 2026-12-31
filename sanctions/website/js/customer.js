@@ -134,7 +134,7 @@
         { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'active', label: p.siteVisitStatus || 'Pending', detail: p.siteVisitStatus === 'Completed' ? `Completed by ${p.siteVisitBy || 'Engineer'}${p.siteVisitDate ? ` on ${p.siteVisitDate}` : ''}${p.siteVisitRemarks ? ` — ${p.siteVisitRemarks}` : ''}` : 'Site inspection scheduled / awaiting engineer update.' },
         { title: 'Documents', role: 'Customer', state: hasDocs ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: hasDocs ? 'Uploaded successfully' : 'Pending', detail: pDocs.length ? `${pDocs.length} document(s) uploaded.` : 'Upload required site & ownership documents.' },
         { title: 'Site Designs', role: 'Team', state: p.designStatus === 'Approved' ? 'done' : ((hasDocs || p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval') ? 'active' : 'pending'), label: p.designStatus || 'Pending', detail: p.designStatus === 'Approved' ? 'Site designs approved by Admin.' : 'Site designs & architectural drawings begin once documents are received.' },
-        { title: 'Client Approval', role: 'You', state: p.customerApprovalStatus === 'Approved' ? 'done' : (p.designStatus === 'Approved' || hasApprovedDesigns ? 'review' : 'pending'), label: p.customerApprovalStatus || 'Pending', detail: hasApprovedDesigns ? `Admin-approved design(s) ready for your review. View the drawing and Approve or Reject below.` : 'Approved designs will appear here for your confirmation.' },
+        { title: 'Client Approval', role: 'You', state: p.customerApprovalStatus === 'Approved' ? 'done' : p.customerApprovalStatus === 'Rejected' ? 'revision' : (p.designStatus === 'Approved' || hasApprovedDesigns ? 'review' : 'pending'), label: p.customerApprovalStatus || 'Pending', detail: p.customerApprovalStatus === 'Rejected' && p.customerApprovalFeedback ? `Rejected — Reason: ${p.customerApprovalFeedback}` : hasApprovedDesigns ? `Admin-approved design(s) ready for your review. Choose Approved or Rejected below.` : 'Approved designs will appear here for your confirmation.' },
         { title: 'Completed', role: 'Admin', state: p.status === 'Completed' ? 'done' : 'pending', label: p.status === 'Completed' ? 'Completed' : 'Pending', detail: p.status === 'Completed' ? 'Project sanctions & handover completed.' : 'Final completion after client approval and handover.' },
       ];
       const activeStageIdx = typeof st.selectedCustStageIdx === 'number' ? st.selectedCustStageIdx : Math.max(0, stageStates.findIndex((s) => s.state !== 'done'));
@@ -180,8 +180,8 @@
             ${activeStageIdx === 2 ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc">${M.I('upload', 14)} Upload Documents</button>` : ''}
             ${activeStageIdx === 4 && hasApprovedDesigns && p.customerApprovalStatus !== 'Approved' ? `
               ${approvedDrawingDocs.map((doc, i) => `<button type="button" class="chip" data-cust-view-drw="${doc.storagePath || ''}">${M.I('eye', 13)} View Design ${i + 1}</button>`).join('')}
-              <button type="button" class="btn-primary btn-sm" onclick="document.getElementById('custApproveDesignBtn')?.click()">✓ Approve</button>
-              <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" onclick="document.getElementById('custRejectDesignBtn')?.click()">✕ Reject</button>
+              <button type="button" class="btn-primary btn-sm" onclick="document.getElementById('custApproveDesignBtn')?.click()">✓ Approved</button>
+              <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" onclick="document.getElementById('custRejectDesignBtn')?.click()">✕ Rejected</button>
             ` : ''}
             <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Query</button>
           </div>
@@ -229,10 +229,18 @@
             </div>
             ${p.customerApprovalStatus !== 'Approved' ? `
               <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-                <button type="button" id="custApproveDesignBtn" class="btn-primary btn-sm">✓ Approve Design</button>
-                <button type="button" id="custRejectDesignBtn" class="chip" style="border-color:#fca5a5;color:#b91c1c;">✕ Reject / Request Changes</button>
+                <button type="button" id="custApproveDesignBtn" class="btn-primary btn-sm">✓ Approved</button>
+                <button type="button" id="custRejectDesignBtn" class="chip" style="border-color:#fca5a5;color:#b91c1c;">✕ Rejected</button>
               </div>
-            ` : `<div style="margin-top:10px;font-size:12.5px;color:#15803d;font-weight:700;">✓ You approved this design (${p.customerApprovalAt || ''}).</div>`}
+              ${st.showCustRejectBox ? `
+                <div style="margin-top:10px;padding:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;">
+                  <div style="font-size:12px;font-weight:700;color:#b91c1c;margin-bottom:6px;">Reason for Rejection *</div>
+                  <textarea id="custRejectReasonInp" class="textarea-box" placeholder="Enter why this design is rejected..." style="margin-bottom:8px;background:#fff;"></textarea>
+                  <button type="button" id="custConfirmRejectBtn" class="btn-primary btn-sm" style="background:#dc2626;">Submit Rejection</button>
+                </div>
+              ` : ''}
+              ${p.customerApprovalStatus === 'Rejected' && p.customerApprovalFeedback ? `<div style="margin-top:8px;font-size:12.5px;color:#b91c1c;font-weight:600;">Rejected Reason: ${p.customerApprovalFeedback}</div>` : ''}
+            ` : `<div style="margin-top:10px;font-size:12.5px;color:#15803d;font-weight:700;">✓ Approved (${p.customerApprovalAt || ''}).</div>`}
           ` : '<div style="font-size:13px;color:var(--text-500);">No Admin-approved drawings published yet.</div>'}
         </div>
 
@@ -423,31 +431,36 @@
         await S.loadAllData(); S.toast('Design approved!'); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
-    if (document.getElementById('custRejectDesignBtn')) document.getElementById('custRejectDesignBtn').onclick = async () => {
+    if (document.getElementById('custRejectDesignBtn')) document.getElementById('custRejectDesignBtn').onclick = () => {
+      st.showCustRejectBox = !st.showCustRejectBox;
+      render();
+    };
+    if (document.getElementById('custConfirmRejectBtn')) document.getElementById('custConfirmRejectBtn').onclick = async () => {
       const p = d.projects.find((x) => x.id === st.selectedProjectId) || d.projects[0];
       if (!p) return;
-      const reason = window.prompt('Enter reason / requested design changes:');
-      if (!reason || !reason.trim()) return S.toast('Please enter a reason for design changes.');
+      const reason = (document.getElementById('custRejectReasonInp')?.value || '').trim();
+      if (!reason) return S.toast('Please enter a reason for rejection.');
       try {
-        const upds = { customer_approval_status: 'Revision Required', customer_approval_feedback: reason.trim(), design_status: 'Rejected', approval_stage_index: 3, progress: 65 };
+        const upds = { customer_approval_status: 'Rejected', customer_approval_feedback: reason, design_status: 'Rejected', approval_stage_index: 3, progress: 65 };
         const { data: s } = await window.sb.auth.getSession();
         const tok = s?.session?.access_token;
         let ok = false;
         if (tok) {
           const r = await fetch('/api/update-stage', {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
-            body: JSON.stringify({ projectId: p.id, updates: upds, historyNote: { status: 'Client Approval: Rejected', note: `${user.name}: ${reason.trim()}` }, notifyAdminTitle: 'Customer Requested Changes', notifyAdminMsg: `${p.title}: ${reason.trim()}` }),
+            body: JSON.stringify({ projectId: p.id, updates: upds, historyNote: { status: 'Client Approval: Rejected', note: `${user.name}: ${reason}` }, notifyAdminTitle: 'Client Rejected Design', notifyAdminMsg: `${p.title}: ${reason}` }),
           }).catch(() => null);
           if (r && r.ok) ok = true;
         }
         if (!ok) {
           const { error } = await window.sb.from('projects').update(upds).eq('id', p.id);
           if (error) throw error;
-          await S.notify('admin', null, 'Customer Requested Changes', `${p.title}: ${reason.trim()}`);
+          await S.notify('admin', null, 'Client Rejected Design', `${p.title}: ${reason}`);
         }
-        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Customer Requested Changes', `${p.title}: ${reason.trim()}`);
-        await S.logActivity(`Customer requested design changes: ${reason.trim()}`, p.id);
-        await S.loadAllData(); S.toast('Change request sent to team!'); render();
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Client Rejected Design', `${p.title}: ${reason}`);
+        await S.logActivity(`Customer rejected design: ${reason}`, p.id);
+        st.showCustRejectBox = false;
+        await S.loadAllData(); S.toast('Rejection reason sent to Admin & Employee!'); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
     if (document.getElementById('custChatSend')) document.getElementById('custChatSend').onclick = async () => {
