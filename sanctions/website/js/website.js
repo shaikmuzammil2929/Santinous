@@ -501,7 +501,24 @@
           const { data: prof, error: profErr } = await window.sb.from('profiles').select('*').eq('id', uid).maybeSingle();
           if (profErr) throw new Error(`Profile lookup error: ${profErr.message}`);
           if (!prof) throw new Error('User profile not found in public.profiles. Run the profile SQL insert in Supabase.');
-          if (prof.status !== 'Active') throw new Error('Account is deactivated.');
+          if (prof.status !== 'Active') {
+            await window.sb.auth.signOut().catch(() => {});
+            throw new Error('Account is deactivated by Administrator.');
+          }
+          if (prof.role === 'employee') {
+            const { data: empRow } = await window.sb.from('employees').select('status').eq('profile_id', uid).maybeSingle();
+            if (empRow && empRow.status !== 'Active') {
+              await window.sb.auth.signOut().catch(() => {});
+              throw new Error('Employee account is Inactive. Contact Administrator.');
+            }
+          }
+          if (prof.role === 'customer') {
+            const { data: custRow } = await window.sb.from('customers').select('status').eq('profile_id', uid).maybeSingle();
+            if (custRow && custRow.status !== 'Active') {
+              await window.sb.auth.signOut().catch(() => {});
+              throw new Error('Customer account is Inactive. Contact Administrator.');
+            }
+          }
           st.userId = uid;
           st.currentUser = prof;
           st.loginError = null;
@@ -526,6 +543,17 @@
     }
 
     const role = user.role;
+    if (role === 'employee' || role === 'customer') {
+      const liveRec = (st.data.users || []).find((u) => u.role === role && (u.profileId === user.id || u.id === user.id));
+      if (liveRec && liveRec.status !== 'Active') {
+        window.sb?.auth.signOut().catch(() => {});
+        st.userId = null;
+        st.currentUser = null;
+        st.loginError = 'Your account is Inactive. Contact Administrator.';
+        render();
+        return;
+      }
+    }
     const brandTitle = 'Sanctions';
     const sideNav = role === 'admin' ? window.AdminPortal.ADMIN_SIDEBAR : role === 'employee' ? window.EmployeePortal.EMP_SIDEBAR : window.CustomerPortal.CUST_SIDEBAR;
     const footNav = role === 'admin' ? window.AdminPortal.ADMIN_MOBILE_FOOTER : role === 'employee' ? window.EmployeePortal.EMP_FOOTER : window.CustomerPortal.CUST_FOOTER;
@@ -889,7 +917,20 @@
         const uid = data?.session?.user?.id;
         if (uid) {
           const { data: prof } = await window.sb.from('profiles').select('*').eq('id', uid).maybeSingle();
-          if (prof && prof.status === 'Active') {
+          let isAccountActive = Boolean(prof && prof.status === 'Active');
+          if (isAccountActive && prof.role === 'employee') {
+            const { data: empRow } = await window.sb.from('employees').select('status').eq('profile_id', uid).maybeSingle();
+            if (empRow && empRow.status !== 'Active') isAccountActive = false;
+          }
+          if (isAccountActive && prof.role === 'customer') {
+            const { data: custRow } = await window.sb.from('customers').select('status').eq('profile_id', uid).maybeSingle();
+            if (custRow && custRow.status !== 'Active') isAccountActive = false;
+          }
+          if (!isAccountActive && prof) {
+            await window.sb.auth.signOut().catch(() => {});
+            st.loginError = 'Account is Inactive. Contact Administrator.';
+          }
+          if (isAccountActive) {
             st.userId = uid;
             st.currentUser = prof;
             showSplash = false;
