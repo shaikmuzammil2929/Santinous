@@ -432,33 +432,56 @@
           updates.progress = Math.max(p.progress || 0, Math.round(((idx + 1) / 6) * 100));
         } else if (val === 'In Progress') {
           updates.approval_stage_index = idx;
+          updates.progress = Math.max(p.progress || 0, Math.round(((idx + 0.5) / 6) * 100));
         }
+        const needApprovalSub = val === 'Completed' && (idx === 1 || idx === 3);
+        const nextNo = d.updateApprovals.filter((x) => x.projectId === p.id).length + 1;
+        const subPayload = needApprovalSub ? {
+          project_id: p.id,
+          submitter_id: user.id,
+          submitted_by_name: user.name,
+          submitter_role: user.role,
+          submission_type: 'Stage Approval',
+          submission_no: nextNo,
+          customer_visible: false,
+          title: `${stageName} Completed — Approval Needed`,
+          description: `${user.name} marked ${stageName} as Completed for ${p.title}.`,
+          attached_paths: [],
+          status: 'Pending',
+        } : null;
         try {
-          if (Object.keys(updates).length) {
-            const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
-            if (error) throw error;
+          const { data: sess } = await window.sb.auth.getSession();
+          const token = sess?.session?.access_token;
+          let synced = false;
+          if (token) {
+            const resp = await fetch('/api/update-stage', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                projectId: p.id,
+                updates,
+                historyNote: { status: `${stageName}: ${val}`, note: `${user.name} updated ${stageName} to ${val}` },
+                submission: subPayload,
+                notifyAdminTitle: `${stageName} ${val}`,
+                notifyAdminMsg: `${user.name} updated ${stageName} to ${val} for ${p.title}.`,
+              }),
+            }).catch(() => null);
+            if (resp && resp.ok) synced = true;
           }
-          if (val === 'Completed' && (idx === 1 || idx === 2)) {
-            const nextNo = d.updateApprovals.filter((x) => x.projectId === p.id).length + 1;
-            const { error: subErr } = await window.sb.from('task_submissions').insert({
-              project_id: p.id,
-              submitter_id: user.id,
-              submitted_by_name: user.name,
-              submitter_role: user.role,
-              submission_type: 'Stage Approval',
-              submission_no: nextNo,
-              customer_visible: false,
-              title: `${stageName} Completed — Approval Needed`,
-              description: `${user.name} marked ${stageName} as Completed for ${p.title}.`,
-              attached_paths: [],
-              status: 'Pending',
-            });
-            if (subErr) throw subErr;
-            await S.notify('admin', null, `${stageName} Approval Needed`, `${user.name} marked ${stageName} Completed for ${p.title}.`);
+          if (!synced) {
+            if (Object.keys(updates).length) {
+              const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+              if (error) throw error;
+            }
+            if (subPayload) {
+              const { error: subErr } = await window.sb.from('task_submissions').insert(subPayload);
+              if (subErr) throw subErr;
+            }
+            await S.notify('admin', null, `${stageName} ${val}`, `${user.name} updated ${stageName} to ${val} for ${p.title}.`);
           }
           await S.logActivity(`${stageName} updated to ${val} by ${user.name}`, p.id);
           await S.loadAllData();
-          S.toast(`${stageName} updated to ${val}!`);
+          S.toast(`${stageName} updated to ${val} & synced with Admin!`);
           render();
         } catch (err) {
           S.toast(`Error: ${err.message}`);
@@ -541,10 +564,29 @@
           updates.approval_stage_index = Math.max(p.approvalStageIndex || 0, 2);
           updates.progress = Math.max(p.progress || 0, 34);
         }
-        const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
-        if (error) throw error;
+        const { data: sess } = await window.sb.auth.getSession();
+        const token = sess?.session?.access_token;
+        let synced = false;
+        if (token) {
+          const resp = await fetch('/api/update-stage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              projectId: p.id,
+              updates,
+              historyNote: { status: `Site Visit: ${svStatus}`, note: `${user.name}: ${svRem}` },
+              notifyAdminTitle: `Site Visit ${svStatus}`,
+              notifyAdminMsg: `${p.title}: ${svRem}`,
+            }),
+          }).catch(() => null);
+          if (resp && resp.ok) synced = true;
+        }
+        if (!synced) {
+          const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+          if (error) throw error;
+          await S.notify('admin', null, `Site Visit ${svStatus}`, `${p.title}: ${svRem}`);
+        }
         await S.logActivity(`Site Visit marked ${svStatus} by ${user.name}`, p.id);
-        await S.notify('admin', null, `Site Visit ${svStatus}`, `${p.title}: ${svRem}`);
         for (const cid of (p.customerIds || [])) await S.notify('customer', cid, `Site Visit ${svStatus}`, `${p.title}: Please upload required documents.`);
         await S.loadAllData(); S.toast('Site visit status saved!'); render();
       } catch (err) {
