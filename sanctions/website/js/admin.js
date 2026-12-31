@@ -1155,10 +1155,11 @@
     const pFin = S.getProjectFinancials(p);
     const isOnHold = p.status === 'On Hold';
 
+    const hasDocs = p.docsReceivedStatus === 'Completed' || pDocs.length > 0;
     const stageStates = [
       { title: 'Deal Won', role: 'Admin / System', state: 'done', label: 'Completed', date: p.createdDate },
       { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus === 'Completed' ? 'Completed' : 'Pending', date: p.siteVisitDate || '—' },
-      { title: 'Documents Received', role: 'Customer', state: p.docsReceivedStatus === 'Completed' ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: p.docsReceivedStatus === 'Completed' ? 'Completed' : 'Pending', date: p.docsReceivedAt || '—' },
+      { title: 'Documents', role: 'Customer', state: hasDocs ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: hasDocs ? 'Received' : 'Pending', date: p.docsReceivedAt || '—' },
       {
         title: 'Design in Progress', role: 'Employee & Admin',
         state: p.designStatus === 'Approved' ? 'done' : p.designStatus === 'Revision Required' ? 'revision' : p.designStatus === 'Awaiting Approval' ? 'review' : p.designStatus === 'In Progress' ? 'active' : 'pending',
@@ -1199,6 +1200,17 @@
             </div>
           </div>`).join('')}
       </div>
+      ${pDocs.length ? `
+        <div class="card" style="background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:14px;">
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <strong style="font-size:13.5px;color:#15803d;">${M.I('documents', 15)} Documents Received (${pDocs.length})</strong>
+            <span class="status-pill st-green">Received</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${pDocs.map((doc) => `<button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       <div class="card">
         <div class="card-title-row" style="margin-bottom:8px;">

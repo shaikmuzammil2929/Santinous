@@ -883,12 +883,33 @@
             await S.logActivity(`Uploaded ${docName}`, pr.id);
           }
           if (m === 'custUploadDoc') {
-            await window.sb.from('projects').update({
-              docs_received_status: 'Completed', docs_received_at: new Date().toISOString(),
+            const docUpdates = {
+              docs_received_status: 'Completed',
+              docs_received_at: new Date().toISOString(),
               approval_stage_index: Math.max(pr.approvalStageIndex || 0, 2),
               progress: Math.max(pr.progress || 0, 50),
-            }).eq('id', pr.id);
-            await S.notify('admin', null, 'Customer Documents Received', `${user.name} uploaded documents for ${pr.title}.`);
+            };
+            const { data: sess } = await window.sb.auth.getSession();
+            const token = sess?.session?.access_token;
+            let synced = false;
+            if (token) {
+              const resp = await fetch('/api/update-stage', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                  projectId: pr.id,
+                  updates: docUpdates,
+                  historyNote: { status: 'Documents: Received', note: `${user.name} uploaded documents` },
+                  notifyAdminTitle: 'Customer Documents Received',
+                  notifyAdminMsg: `${user.name} uploaded documents for ${pr.title}.`,
+                }),
+              }).catch(() => null);
+              if (resp && resp.ok) synced = true;
+            }
+            if (!synced) {
+              await window.sb.from('projects').update(docUpdates).eq('id', pr.id);
+              await S.notify('admin', null, 'Customer Documents Received', `${user.name} uploaded documents for ${pr.title}.`);
+            }
             for (const eid of (pr.employeeIds || [])) await S.notify('employee', eid, 'Documents Received', `Customer uploaded documents for ${pr.title}.`);
           }
         } else if (m === 'empSubmitUpdate') {

@@ -17,7 +17,7 @@
   const APPROVAL_STAGES = [
     'Deal Won',
     'Site Visit',
-    'Documents Received',
+    'Documents',
     'Design in Progress',
     'Client Approval',
     'Completed',

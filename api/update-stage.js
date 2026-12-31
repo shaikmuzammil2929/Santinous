@@ -46,7 +46,17 @@ module.exports = async function handler(req, res) {
   const { data: prof } = await adminClient.from('profiles').select('id, name, role').eq('id', caller.id).maybeSingle();
   if (!prof) return res.status(403).json({ error: 'Profile not found.' });
 
-  if (prof.role !== 'admin') {
+  if (prof.role === 'customer') {
+    const { data: custRow } = await adminClient.from('customers').select('id').eq('profile_id', caller.id).maybeSingle();
+    if (!custRow) return res.status(403).json({ error: 'Customer record not found.' });
+    const { data: pc } = await adminClient
+      .from('project_customers')
+      .select('project_id')
+      .eq('project_id', projectId)
+      .eq('customer_id', custRow.id)
+      .maybeSingle();
+    if (!pc) return res.status(403).json({ error: 'You are not linked to this project.' });
+  } else if (prof.role !== 'admin') {
     const { data: empRow } = await adminClient.from('employees').select('id').eq('profile_id', caller.id).maybeSingle();
     if (!empRow) return res.status(403).json({ error: 'Employee record not found.' });
     const { data: assign } = await adminClient

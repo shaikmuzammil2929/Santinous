@@ -146,10 +146,11 @@
             </div>
           </div>
           ${(() => {
+            const hasDocs = p.docsReceivedStatus === 'Completed' || pDocs.length > 0;
             const empStages = [
               { idx: 0, label: 'Deal Won', val: 'Completed', editable: false },
               { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
-              { idx: 2, label: 'Documents Received', val: p.docsReceivedStatus === 'Completed' ? 'Completed' : 'Pending', editable: false },
+              { idx: 2, label: 'Documents', val: hasDocs ? 'Received' : 'Pending', editable: false },
               { idx: 3, label: 'Design in Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending'), editable: true },
               { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending'), editable: false },
               { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
@@ -157,17 +158,19 @@
             return `
               <div class="timeline">
                 ${empStages.map((s) => {
-                  const cls = s.val === 'Completed' ? 'done' : s.val === 'In Progress' ? 'active' : 'pending';
-                  const pillCls = s.val === 'Completed' ? 'st-green' : s.val === 'In Progress' ? 'st-blue' : 'st-amber';
+                  const isDone = s.val === 'Completed' || s.val === 'Received';
+                  const cls = isDone ? 'done' : s.val === 'In Progress' ? 'active' : 'pending';
+                  const pillCls = isDone ? 'st-green' : s.val === 'In Progress' ? 'st-blue' : 'st-amber';
                   return `
                     <div class="tl-item ${cls}">
                       <div class="tl-line"></div>
                       <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
-                      <div class="tl-body" style="align-items:center;">
+                      <div class="tl-body" style="align-items:center;flex-wrap:wrap;gap:6px;">
                         <span class="tl-title">${s.idx + 1}. ${s.label}</span>
                         ${s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                         </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}
+                        ${s.idx === 2 && pDocs.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${pDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:var(--green-50);" data-dl-ed="${doc.id}">${M.I('download', 12)} Download ${doc.name}</button>`).join('')}</div>` : ''}
                       </div>
                     </div>`;
                 }).join('')}
