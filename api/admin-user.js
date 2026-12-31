@@ -100,8 +100,11 @@ module.exports = async function handler(req, res) {
     });
     if (createErr) {
       if (String(createErr.message || '').toLowerCase().includes('already')) {
-        const { data: existingProf } = await adminClient.from('profiles').select('id').eq('email', email).maybeSingle();
+        const { data: existingProf } = await adminClient.from('profiles').select('id, role').eq('email', email).maybeSingle();
         if (existingProf?.id) {
+          if (existingProf.role && existingProf.role !== role) {
+            return res.status(400).json({ error: `Email ${email} already belongs to a ${existingProf.role} account. Please use a different email.` });
+          }
           uid = existingProf.id;
         } else {
           const { data: listData } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
