@@ -13,7 +13,6 @@
     ['payments', M.I('payments'), 'Payments'],
     ['accounts', M.I('accounts'), 'Accounts'],
     ['attendance', M.I('attendance'), 'Attendance'],
-    ['queries', M.I('queries'), 'Queries'],
     ['settings', M.I('settings'), 'Settings'],
   ];
 
@@ -164,10 +163,6 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${user.role === 'admin' ? `
-            <button type="button" class="btn-primary btn-sm" data-open-modal="admUploadDoc">${M.I('upload', 14)} Upload Document</button>
-            <button type="button" class="btn-primary btn-sm" data-open-modal="admUploadDrw">${M.I('drawings', 14)} Upload Drawing</button>
-          ` : ''}
           <button type="button" class="chip" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button>
         </div>
       </div>
@@ -253,15 +248,11 @@
 
     if (st.page === 'dashboard') {
       return `
-        <div class="page-head">
-          <h1 class="page-title">Sanctions — Admin Dashboard</h1>
-        </div>
-
         <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);margin-bottom:16px;">
           <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Payment</div><div class="val">${S.inr(fin.totalValue)}</div></div>
           <div class="payment-banner-cell"><div class="lbl">Total Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Payment Due</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
+          <div class="payment-banner-cell"><div class="lbl">Total Payment Pending</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
         </div>
 
         <div class="card">
@@ -313,8 +304,8 @@
       return `
         <div class="page-head">
           <div>
-            <h1 class="page-title">Sanctions Management (${list.length})</h1>
-            <div style="font-size:12.5px;color:var(--text-500);">Track and manage customer sanctions from deal to completion.</div>
+            <h1 class="page-title">Our Projects (${list.length})</h1>
+            <div style="font-size:12.5px;color:var(--text-500);">Track and manage customer projects from deal to completion.</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="chip ${viewMode === 'pipeline' ? 'active' : ''}" data-pview="pipeline">Pipeline View</button>
@@ -375,7 +366,7 @@
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span style="font-size:12px;color:var(--text-500);">Value: <strong>${S.inr(pFin.totalValue)}</strong> • Received: <strong style="color:#15803d;">${S.inr(pFin.received)}</strong> • Due: <strong style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></span>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                      <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Update Payment</button>
+                      <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Record Payment</button>
                       <button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
                     </div>
                   </div>
@@ -913,68 +904,118 @@
     if (st.page === 'payments') {
       return `
         <div class="page-head">
-          <h1 class="page-title">Payments</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-open-modal="addPayment">${M.I('plus', 15)} Record Payment</button>
+          <div>
+            <h1 class="page-title">Payments</h1>
+            <div style="font-size:12.5px;color:var(--text-500);">Track project payments, receipts and pending amounts.</div>
+          </div>
+          <button type="button" class="btn-primary btn-sm hanging-action" data-open-pay="${d.projects[0]?.id || ''}">${M.I('plus', 15)} Record Payment</button>
         </div>
-        <div class="payment-banner" style="grid-template-columns: 200px repeat(3, 1fr);">
-          <div class="payment-banner-head">${M.I('payments', 18)}<span>Payment Summary</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Project Value</div><div class="val">${S.inr(fin.totalValue)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Pending Payments</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
+        <div class="kpi-grid-3" style="margin-bottom:14px;">
+          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;"><div class="kpi-card-col-top"><div class="kpi-icon">${M.I('projects', 15)}</div><div class="kpi-label" style="margin:0;">Total Payment</div></div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.totalValue)}</div></div>
+          <div class="kpi-card-col" style="background:#eff6ff;border:1px solid #bfdbfe;"><div class="kpi-card-col-top"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 15)}</div><div class="kpi-label" style="margin:0;">Total Payment Received</div></div><div class="kpi-val-num" style="color:#1d4ed8;">${S.inr(fin.received)}</div></div>
+          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;"><div class="kpi-card-col-top"><div class="kpi-icon danger" style="background:#ffedd5;color:#c2410c;">${M.I('attendance', 15)}</div><div class="kpi-label" style="margin:0;">Total Payment Pending</div></div><div class="kpi-val-num" style="color:#c2410c;">${S.inr(fin.pending)}</div></div>
         </div>
         <div class="card data-table-wrap">
-          <table class="data-table"><thead><tr><th>INVOICE NO</th><th>CUSTOMER</th><th>PROJECT</th><th>DATE</th><th>METHOD</th><th>REF</th><th>AMOUNT</th><th>STATUS</th><th>INVOICE</th></tr></thead><tbody>
+          <div class="card-title-row" style="margin-bottom:10px;"><h3 class="card-title">${M.I('documents', 16)} Payment Records (${d.payments.length})</h3></div>
+          <table class="data-table"><thead><tr><th>INVOICE NO</th><th>CUSTOMER</th><th>PROJECT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>INVOICE</th></tr></thead><tbody>
             ${d.payments.map((p) => {
               const pr = d.projects.find((x) => x.id === p.projectId);
               const cust = d.users.find((u) => u.id === p.customerId);
-              return `<tr><td><strong>${p.invoiceNo}</strong></td><td>${cust?.name || ''}</td><td>${pr?.title || p.projectId}</td><td>${p.date}</td><td>${p.method || 'UPI'}</td><td>${p.ref}</td><td><strong>${S.inr(p.amount)}</strong></td><td><span class="status-pill st-green">${p.status}</span></td><td><button type="button" class="chip" data-view-inv="${p.id}">View Invoice</button></td></tr>`;
-            }).join('') || '<tr><td colspan="9">No payments recorded yet.</td></tr>'}
+              return `<tr><td><strong>${p.invoiceNo}</strong></td><td>${cust?.name || ''}</td><td>${pr?.title || p.projectId}</td><td>${p.date}</td><td>${p.method || 'UPI'}</td><td style="color:#15803d;font-weight:700;">${S.inr(p.amount)}</td><td><button type="button" class="chip" data-view-inv="${p.id}">View Invoice</button></td></tr>`;
+            }).join('') || '<tr><td colspan="7">No payments recorded yet.</td></tr>'}
           </tbody></table>
         </div>`;
     }
 
     if (st.page === 'accounts') {
+      const accTab = st.accTab || 'ledger';
+      const credits = d.payments.map((p) => {
+        const pr = d.projects.find((x) => x.id === p.projectId);
+        const cust = d.users.find((u) => u.id === p.customerId);
+        return { date: p.date, title: pr?.title || p.projectId, code: p.projectId, desc: `${p.label || 'Payment'} from ${cust?.name || 'Client'}`, type: 'Credit', amount: Number(p.amount || 0) };
+      });
+      const debits = (d.expenses || []).filter((e) => e.status === 'Approved').map((e) => {
+        const pr = d.projects.find((x) => x.id === e.projectId);
+        return { date: e.date, title: pr?.title || e.projectId, code: e.projectId, desc: `${e.title} (${e.category})`, type: 'Debit', amount: Number(e.amount || 0) };
+      });
+      const txns = [...credits, ...debits].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       return `
-        <div class="page-head"><h1 class="page-title">Accounts & Project Ledger</h1></div>
-        <div class="card data-table-wrap">
-          <table class="data-table"><thead><tr><th>PROJECT</th><th>CLIENT</th><th>TOTAL VALUE</th><th>RECEIVED</th><th>PENDING</th><th>PROGRESS</th></tr></thead><tbody>
-            ${d.projects.map((p) => {
-              const cust = d.users.find((u) => p.customerIds.includes(u.id));
-              const rec = d.payments.filter((x) => x.projectId === p.id && x.status === 'Paid').reduce((s, x) => s + Number(x.amount || 0), 0);
-              const pend = Math.max(0, Number(p.value || 0) - rec);
-              const pct = p.value ? Math.round((rec / p.value) * 100) : 0;
-              return `<tr><td><strong>${p.title}</strong></td><td>${cust?.name || ''}</td><td>${S.inr(p.value)}</td><td style="color:#15803d;font-weight:700;">${S.inr(rec)}</td><td style="color:#b91c1c;font-weight:700;">${S.inr(pend)}</td><td>${pct}%</td></tr>`;
-            }).join('') || '<tr><td colspan="6">No projects created yet.</td></tr>'}
-          </tbody></table>
-        </div>`;
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Accounts</h1>
+            <div style="font-size:12.5px;color:var(--text-500);">Track all project payments, receipts, and transactions.</div>
+          </div>
+          <button type="button" id="accDlReportBtn" class="chip">${M.I('download', 14)} Download Reports</button>
+        </div>
+        <div class="kpi-grid-3" style="margin-bottom:14px;">
+          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;"><div class="kpi-card-col-top"><div class="kpi-icon">${M.I('projects', 15)}</div><div class="kpi-label" style="margin:0;">Total Payments</div></div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.totalValue)}</div></div>
+          <div class="kpi-card-col" style="background:#eff6ff;border:1px solid #bfdbfe;"><div class="kpi-card-col-top"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 15)}</div><div class="kpi-label" style="margin:0;">Total Received</div></div><div class="kpi-val-num" style="color:#1d4ed8;">${S.inr(fin.received)}</div></div>
+          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;"><div class="kpi-card-col-top"><div class="kpi-icon danger" style="background:#ffedd5;color:#c2410c;">${M.I('attendance', 15)}</div><div class="kpi-label" style="margin:0;">Total Pending</div></div><div class="kpi-val-num" style="color:#c2410c;">${S.inr(fin.pending)}</div></div>
+        </div>
+        <div class="chips-scroll">
+          <button type="button" class="chip ${accTab === 'ledger' ? 'active' : ''}" data-acc-tab="ledger">Transaction Ledger</button>
+          <button type="button" class="chip ${accTab === 'projectwise' ? 'active' : ''}" data-acc-tab="projectwise">Project Wise</button>
+        </div>
+        ${accTab === 'projectwise' ? `
+          <div class="card data-table-wrap">
+            <table class="data-table"><thead><tr><th>PROJECT</th><th>CLIENT</th><th>TOTAL VALUE</th><th>RECEIVED</th><th>PENDING</th><th>PROGRESS</th></tr></thead><tbody>
+              ${d.projects.map((p) => {
+                const cust = d.users.find((u) => p.customerIds.includes(u.id));
+                const rec = d.payments.filter((x) => x.projectId === p.id && x.status === 'Paid').reduce((s, x) => s + Number(x.amount || 0), 0);
+                const pend = Math.max(0, Number(p.value || 0) - rec);
+                const pct = p.value ? Math.round((rec / p.value) * 100) : 0;
+                return `<tr><td><strong>${p.title}</strong></td><td>${cust?.name || ''}</td><td>${S.inr(p.value)}</td><td style="color:#15803d;font-weight:700;">${S.inr(rec)}</td><td style="color:#b91c1c;font-weight:700;">${S.inr(pend)}</td><td>${pct}%</td></tr>`;
+              }).join('') || '<tr><td colspan="6">No projects created yet.</td></tr>'}
+            </tbody></table>
+          </div>
+        ` : `
+          <div class="card data-table-wrap">
+            <h3 class="card-title" style="margin-bottom:10px;">Account Transactions (${txns.length})</h3>
+            <table class="data-table"><thead><tr><th>DATE</th><th>PROJECT / DESCRIPTION</th><th>TYPE</th><th>AMOUNT (₹)</th></tr></thead><tbody>
+              ${txns.map((t) => `<tr><td>${t.date}</td><td><strong>${t.title}</strong> (${t.code})<div style="font-size:11.5px;color:var(--text-500);">${t.desc}</div></td><td><span class="status-pill ${t.type === 'Credit' ? 'st-green' : 'st-red'}">${t.type}</span></td><td style="font-weight:700;color:${t.type === 'Credit' ? '#15803d' : '#b91c1c'};">${t.type === 'Credit' ? '+' : '-'}${S.inr(t.amount)}</td></tr>`).join('') || '<tr><td colspan="4">No account transactions yet.</td></tr>'}
+            </tbody></table>
+          </div>
+        `}`;
     }
 
     if (st.page === 'attendance') {
       const emps = d.users.filter((u) => u.role === 'employee');
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const presentCount = d.attendance.filter((a) => (!st.attDateFilter ? a.date === todayStr : a.date === st.attDateFilter) && a.status === 'Present').length;
+      const leaveCount = d.attendance.filter((a) => (!st.attDateFilter ? a.date === todayStr : a.date === st.attDateFilter) && a.status === 'Leave').length;
+      const absentCount = Math.max(0, emps.length - presentCount - leaveCount);
       const filteredAtt = d.attendance.filter((a) => (!st.attDateFilter || a.date === st.attDateFilter) && (st.attEmpFilter === 'All' || a.employeeId === st.attEmpFilter) && (st.attModeFilter === 'All' || a.workMode === st.attModeFilter));
       return `
-        <div class="page-head"><h1 class="page-title">Attendance Management</h1></div>
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Employees Attendance</h1>
+            <div style="font-size:12.5px;color:var(--text-500);">Track employee attendance, leaves, and login/logout activities.</div>
+          </div>
+        </div>
+        <div class="kpi-grid-4" style="margin-bottom:14px;">
+          <div class="kpi-card-col" style="background:#f8fafc;border:1px solid var(--border);"><div class="kpi-label">Total Employees</div><div class="kpi-val-num">${emps.length}</div></div>
+          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;"><div class="kpi-label">Present</div><div class="kpi-val-num" style="color:#15803d;">${presentCount}</div></div>
+          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;"><div class="kpi-label">Leave</div><div class="kpi-val-num" style="color:#d97706;">${leaveCount}</div></div>
+          <div class="kpi-card-col" style="background:#fef2f2;border:1px solid #fecaca;"><div class="kpi-label">Absent</div><div class="kpi-val-num" style="color:#b91c1c;">${absentCount}</div></div>
+        </div>
         <div class="card"><div class="form-grid-2" style="margin-bottom:0;">
           <div class="input-group"><input id="attDateFlt" type="date" value="${st.attDateFilter}" /></div>
           <div class="input-group"><select id="attEmpFlt"><option value="All">All Employees</option>${emps.map((e) => `<option value="${e.id}" ${st.attEmpFilter === e.id ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div>
           <div class="input-group"><select id="attModeFlt"><option value="All">All Work Modes</option><option ${st.attModeFilter === 'Work From Office' ? 'selected' : ''}>Work From Office</option><option ${st.attModeFilter === 'Work From Home' ? 'selected' : ''}>Work From Home</option></select></div>
           <button type="button" id="attClearFlt" class="chip">Clear Filters</button>
         </div></div>
-        <div class="card data-table-wrap"><table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>HOURS</th><th>STATUS</th></tr></thead><tbody>
-          ${filteredAtt.map((a) => { const emp = d.users.find((u) => u.id === a.employeeId); return `<tr><td><strong>${emp?.name || a.employeeId}</strong></td><td>${a.date}</td><td>${a.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td></tr>`; }).join('') || '<tr><td colspan="7">No records.</td></tr>'}
-        </tbody></table></div>`;
+        <div class="card data-table-wrap">
+          <div class="card-title-row" style="margin-bottom:10px;"><h3 class="card-title">Staff Login / Logout Transactions</h3><button type="button" id="attDlReportBtn" class="chip">${M.I('download', 14)} Download Report</button></div>
+          <table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>LOGIN TIME</th><th>LOGOUT TIME</th><th>TOTAL HOURS</th><th>STATUS</th></tr></thead><tbody>
+            ${filteredAtt.map((a) => { const emp = d.users.find((u) => u.id === a.employeeId); return `<tr><td><strong>${emp?.name || a.employeeId}</strong><div style="font-size:11px;color:var(--text-400);">${emp?.empCode || ''} • ${emp?.designation || ''}</div></td><td>${a.date}</td><td>${a.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td></tr>`; }).join('') || '<tr><td colspan="7">No attendance records yet.</td></tr>'}
+          </tbody></table>
+        </div>`;
     }
-
-    if (st.page === 'queries') return renderQueriesPage(user);
 
     const emps = d.users.filter((u) => u.role === 'employee');
     return `
       <div class="page-head">
         <h1 class="page-title">Settings</h1>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="syncRefreshBtn" class="chip">↻ Refresh Live Data</button>
-          <button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Export Backup (JSON)</button>
-        </div>
       </div>
 
       <div class="grid-2">
@@ -1915,6 +1956,18 @@
       };
     });
 
+    document.querySelectorAll('[data-acc-tab]').forEach((el) => { el.onclick = () => { st.accTab = el.dataset.accTab; render(); }; });
+    if (document.getElementById('accDlReportBtn')) document.getElementById('accDlReportBtn').onclick = () => {
+      const rows = ['Date,Project,Type,Amount,Method,Ref', ...d.payments.map((p) => `${p.date},"${p.projectId}",Credit,${p.amount},${p.method},${p.ref}`)];
+      S.downloadTextFile('sanctions-accounts-report.csv', rows.join('\n'), 'text/csv');
+    };
+    if (document.getElementById('attDlReportBtn')) document.getElementById('attDlReportBtn').onclick = () => {
+      const rows = ['Employee,Date,WorkMode,CheckIn,CheckOut,Hours,Status', ...d.attendance.map((a) => {
+        const emp = d.users.find((u) => u.id === a.employeeId);
+        return `"${emp?.name || a.employeeId}",${a.date},"${a.workMode}",${a.checkIn},${a.checkOut},"${a.workingHours}",${a.status}`;
+      })];
+      S.downloadTextFile('sanctions-attendance-report.csv', rows.join('\n'), 'text/csv');
+    };
     if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-project-backup.json', JSON.stringify(d, null, 2), 'application/json');
   }
 

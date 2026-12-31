@@ -188,25 +188,52 @@
     }
 
     if (typeof m === 'object' && m.type === 'updatePayment' && isAdmin) {
-      const pr = d.projects.find((p) => p.id === m.projectId); if (!pr) return '';
-      const cust = d.users.find((u) => (pr.customerIds || []).includes(u.id));
+      const pr = d.projects.find((p) => p.id === m.projectId) || d.projects[0];
+      if (!pr) return `
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
+          <div class="card-title-row"><strong>Record Payment</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
+          <p style="font-size:13px;color:var(--text-500);">Create a project first before recording a payment.</p>
+        </div></div>`;
       const pFin = S.getProjectFinancials(pr);
       return `
-        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
-          <div class="card-title-row"><strong>Update Payment — ${pr.title}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <div style="font-size:12.5px;background:#f8fafc;padding:10px;border-radius:10px;margin-bottom:10px;">
-            <div><strong>Customer:</strong> ${cust?.name || 'Client'}</div>
-            <div><strong>Total Value:</strong> ${S.inr(pFin.totalValue)} • <strong>Received:</strong> <span style="color:#15803d;">${S.inr(pFin.received)}</span> • <strong>Due:</strong> <span style="color:#b91c1c;">${S.inr(pFin.remaining)}</span></div>
+        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()" style="padding:0;overflow:hidden;">
+          <div style="background:#15803d;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:16px;">${M.I('payments', 16)} Record Payment</strong>
+            <button type="button" id="mClose" class="icon-btn" style="color:#fff;">✕</button>
           </div>
-          <div class="form-grid-2">
-            <div class="input-group"><input id="upAmt" type="number" min="1" max="${pFin.remaining}" placeholder="New Payment Amount (₹) *" /></div>
+          <div style="padding:18px;">
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Project *</div>
+            <div class="input-group"><select id="upProjSel">${d.projects.map((p) => `<option value="${p.id}" ${p.id === pr.id ? 'selected' : ''}>${p.id} — ${p.title}</option>`).join('')}</select></div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+              <div style="background:#eefaf2;border:1px solid #bbf7d0;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:11px;color:#15803d;font-weight:700;">Total Payment</div><strong style="color:#15803d;font-size:15px;">${S.inr(pFin.totalValue)}</strong></div>
+              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:11px;color:#1d4ed8;font-weight:700;">Total Received</div><strong style="color:#1d4ed8;font-size:15px;">${S.inr(pFin.received)}</strong></div>
+              <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:11px;color:#c2410c;font-weight:700;">Total Due</div><strong style="color:#c2410c;font-size:15px;">${S.inr(pFin.remaining)}</strong></div>
+            </div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Today's Payment Amount *</div>
+            <div class="input-group"><span style="font-weight:800;">₹</span><input id="upAmt" type="number" min="1" max="${pFin.remaining}" placeholder="Enter amount e.g. 5000" /></div>
+            <div style="background:#eefaf2;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-bottom:12px;">
+              <div style="font-size:11.5px;font-weight:800;color:#15803d;margin-bottom:6px;">After This Payment</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px;">
+                <div><div style="color:var(--text-500);">Total Payment</div><strong>${S.inr(pFin.totalValue)}</strong></div>
+                <div><div style="color:var(--text-500);">Total Received</div><strong id="upRecAfter" style="color:#15803d;">${S.inr(pFin.received)}</strong></div>
+                <div><div style="color:var(--text-500);">Remaining Due</div><strong id="upRemAfter" style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></div>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Payment Date *</div>
             <div class="input-group"><input id="upDate" type="date" value="${new Date().toISOString().slice(0, 10)}" /></div>
-            <div class="input-group"><select id="upMethod"><option>UPI</option><option>NEFT / RTGS</option><option>Bank Transfer</option><option>Cheque</option><option>Cash</option></select></div>
-            <div class="input-group"><input id="upRef" value="TXN-${Date.now().toString().slice(-6)}" placeholder="Transaction Reference *" /></div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Payment Method *</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+              ${['Bank Transfer', 'UPI', 'Cash', 'Other'].map((pm, idx) => `<label class="chip"><input type="radio" name="upMethodRad" value="${pm}" ${idx === 0 ? 'checked' : ''} /> ${pm}</label>`).join('')}
+            </div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Transaction / Reference No.</div>
+            <div class="input-group"><input id="upRef" value="TXN-${Date.now().toString().slice(-6)}" placeholder="Enter transaction or reference number" /></div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Notes (Optional)</div>
+            <div class="input-group"><input id="upRem" placeholder="Add payment notes..." /></div>
+            <div style="display:flex;gap:10px;margin-top:8px;">
+              <button type="button" id="mClose2" class="btn-outline" style="flex:1;border-color:var(--border-strong);color:var(--text-700);">Cancel</button>
+              <button type="button" id="mSaveBtn" class="btn-primary" style="flex:1;" ${pFin.remaining <= 0 ? 'disabled' : ''}>${pFin.remaining <= 0 ? 'Fully Paid' : '✓ Record Payment'}</button>
+            </div>
           </div>
-          <div class="input-group"><input id="upRem" placeholder="Payment Remarks (optional)" /></div>
-          <div style="font-size:12.5px;font-weight:700;margin-bottom:10px;">Remaining Due After Payment: <span id="upRemAfter" style="color:#b91c1c;">${S.inr(pFin.remaining)}</span></div>
-          <button type="button" id="mSaveBtn" class="btn-primary" ${pFin.remaining <= 0 ? 'disabled' : ''}>${pFin.remaining <= 0 ? 'Fully Paid' : 'Record Payment'}</button>
         </div></div>`;
     }
 
@@ -731,11 +758,16 @@
         if (res?.url) window.location.href = res.url;
       } catch (err) { S.toast(`Google Meet Setup: ${err.message}`); }
     };
+    if (document.getElementById('upProjSel')) document.getElementById('upProjSel').onchange = (e) => {
+      st.modal = { type: 'updatePayment', projectId: e.target.value };
+      render();
+    };
     if (document.getElementById('upAmt')) document.getElementById('upAmt').oninput = (e) => {
-      const pr = st.data.projects.find((p) => p.id === st.modal?.projectId);
-      const rem = S.getProjectFinancials(pr).remaining;
+      const pr = st.data.projects.find((p) => p.id === st.modal?.projectId) || st.data.projects[0];
+      const pFin = S.getProjectFinancials(pr);
       const val = Math.max(0, Number(e.target.value || 0));
-      if (document.getElementById('upRemAfter')) document.getElementById('upRemAfter').textContent = S.inr(Math.max(0, rem - val));
+      if (document.getElementById('upRecAfter')) document.getElementById('upRecAfter').textContent = S.inr(pFin.received + val);
+      if (document.getElementById('upRemAfter')) document.getElementById('upRemAfter').textContent = S.inr(Math.max(0, pFin.remaining - val));
     };
 
     if (document.getElementById('mSaveBtn')) document.getElementById('mSaveBtn').onclick = async () => {
@@ -792,13 +824,14 @@
           }
           const custId = (pr.customerIds || [])[0] || null;
           const label = `Payment ${pFin.txns.length + 1}`;
+          const methodVal = document.querySelector('input[name="upMethodRad"]:checked')?.value || document.getElementById('upMethod')?.value || 'Bank Transfer';
           const { error } = await window.sb.from('payments').insert({
             project_id: pr.id, customer_id: custId,
             invoice_no: `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
             payment_label: label,
             amount: amt,
             payment_date: document.getElementById('upDate').value,
-            payment_method: document.getElementById('upMethod').value,
+            payment_method: methodVal,
             transaction_ref: ref,
             remarks: document.getElementById('upRem').value.trim(),
             status: 'Paid',
