@@ -403,6 +403,37 @@ img, video, svg, canvas, iframe { max-width: 100%; display: block; }
   display: flex; align-items: center; gap: 11px; padding: 10px 12px;
   background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
 }
+.meeting-item {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+  width: 100%; max-width: 100%; min-width: 0;
+}
+.meeting-item-top {
+  display: flex; align-items: flex-start; gap: 11px; width: 100%; min-width: 0;
+}
+.meeting-item-body {
+  flex: 1; min-width: 0; word-break: break-word;
+}
+.meeting-item-actions {
+  display: flex; align-items: center; width: 100%;
+}
+.meeting-item-actions .btn-primary {
+  width: 100%; justify-content: center; text-align: center; text-decoration: none;
+}
+@media (min-width: 769px) {
+  .meeting-item {
+    flex-direction: row; align-items: center; justify-content: space-between;
+  }
+  .meeting-item-top {
+    flex: 1; width: auto;
+  }
+  .meeting-item-actions {
+    width: auto; flex-shrink: 0;
+  }
+  .meeting-item-actions .btn-primary {
+    width: auto;
+  }
+}
 .row-icon {
   width: 36px; height: 36px; border-radius: 10px; background: var(--green-50); color: var(--green-600);
   display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 17px;

@@ -295,13 +295,17 @@
               const pr = d.projects.find((p) => p.id === m.projectId);
               const names = (m.employeeIds || []).map((eid) => d.users.find((u) => u.id === eid)?.name).filter(Boolean).join(', ');
               return `
-                <div class="list-row">
-                  <div class="row-icon">${M.I('video', 16)}</div>
-                  <div style="flex:1;min-width:0;">
-                    <strong>${m.title}</strong>
-                    <div style="font-size:11.5px;color:var(--text-500);">${pr?.title || ''} • ${m.date} (${m.startTime} - ${m.endTime})<br>Participants: ${names || 'Team'} • ${m.mode}</div>
+                <div class="meeting-item">
+                  <div class="meeting-item-top">
+                    <div class="row-icon">${M.I('video', 16)}</div>
+                    <div class="meeting-item-body">
+                      <strong style="display:block;font-size:13.5px;line-height:1.3;margin-bottom:2px;">${m.title}</strong>
+                      <div style="font-size:12px;color:var(--text-500);line-height:1.45;">${pr?.title || ''} • ${m.date} (${m.startTime} - ${m.endTime})<br>Participants: ${names || 'Team'} • ${m.mode}</div>
+                    </div>
                   </div>
-                  ${m.locationOrLink ? `<a href="${m.locationOrLink}" target="_blank" class="btn-primary btn-sm" style="text-decoration:none;">Join Google Meet</a>` : `<span class="status-pill st-blue">${m.status}</span>`}
+                  <div class="meeting-item-actions">
+                    ${m.locationOrLink ? `<a href="${m.locationOrLink}" target="_blank" class="btn-primary btn-sm">Join Google Meet</a>` : `<span class="status-pill st-blue">${m.status}</span>`}
+                  </div>
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No upcoming meetings scheduled.</div>'}
           </div>
