@@ -422,6 +422,7 @@
                     <span style="font-size:12px;color:var(--text-500);">Value: <strong>${S.inr(pFin.totalValue)}</strong> • Received: <strong style="color:#15803d;">${S.inr(pFin.received)}</strong> • Due: <strong style="color:#b91c1c;">${S.inr(pFin.remaining)}</strong></span>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
                       <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Record Payment</button>
+                      <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-proj="${p.id}">${M.I('trash', 13)} Delete</button>
                       <button type="button" class="btn-primary btn-sm" data-open-project="${p.id}">Open Workspace ${M.I('arrow', 14)}</button>
                     </div>
                   </div>
@@ -626,6 +627,7 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View / Assign Projects</button>
                   <button type="button" class="chip" data-cust-new-proj="${c.id}">${M.I('plus', 13)} New Project</button>
+                  <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-cust="${c.id}">${M.I('trash', 13)} Delete</button>
                 </div>
               </div>`;
           }).join('')}
@@ -657,7 +659,10 @@
       return `
         <div class="page-head">
           <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="customers">← Back</button><h1 class="page-title">Customer Details — ${c.name}</h1></div>
-          <button type="button" class="btn-primary btn-sm" data-cust-new-proj="${c.id}">${M.I('plus', 14)} Create New Project</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-sm" data-cust-new-proj="${c.id}">${M.I('plus', 14)} Create New Project</button>
+            <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-cust="${c.id}">${M.I('trash', 13)} Delete</button>
+          </div>
         </div>
         <div class="grid-2">
           <div class="card">
@@ -723,7 +728,10 @@
                   📧 ${e.email} • 📱 ${e.phone}<br>
                   🏢 ${e.workMode || 'Work From Office'} • Projects: ${assigned.length}
                 </div>
-                <button type="button" class="btn-primary btn-sm" style="width:100%;" data-open-emp-page="${e.id}">${M.I('eye', 13)} View Employee / Credentials</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-primary btn-sm" style="flex:1;" data-open-emp-page="${e.id}">${M.I('eye', 13)} View Employee / Credentials</button>
+                  <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-emp="${e.id}">${M.I('trash', 13)} Delete</button>
+                </div>
               </div>`;
           }).join('')}
         </div>`;
@@ -834,6 +842,7 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   ${m.status === 'Upcoming' ? `<button type="button" class="chip" data-mtg-cancel="${m.id}" style="color:#dc2626;">Cancel</button>` : ''}
                   ${m.mode.includes('Online') && m.locationOrLink && m.status === 'Upcoming' ? `<a href="${m.locationOrLink}" target="_blank" class="btn-primary btn-sm" style="text-decoration:none;">Join Meeting</a>` : ''}
+                  <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-mtg="${m.id}">${M.I('trash', 13)} Delete</button>
                 </div>
               </div>`;
           }).join('')}
@@ -871,8 +880,9 @@
                 </div>
                 <div style="font-size:12.5px;color:var(--text-700);">${u.remarks}</div>
                 ${(u.attachedFiles || []).length ? `<div style="font-size:12px;color:var(--text-500);">📎 Files: ${(u.attachedFiles || []).join(', ')}</div>` : ''}
-                <div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" class="btn-primary btn-sm" data-view-sub="${u.id}">View Submission ›</button>
+                  <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-sub="${u.id}">${M.I('trash', 13)} Delete</button>
                 </div>
               </div>`;
           }).join('') || '<div class="card">No submissions match your search or filter.</div>'}
@@ -968,12 +978,12 @@
         </div>
         <div class="card data-table-wrap">
           <div class="card-title-row" style="margin-bottom:10px;"><h3 class="card-title">${M.I('documents', 16)} Payment Records (${d.payments.length})</h3></div>
-          <table class="data-table"><thead><tr><th>INVOICE NO</th><th>CUSTOMER</th><th>PROJECT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>INVOICE</th></tr></thead><tbody>
+          <table class="data-table"><thead><tr><th>INVOICE NO</th><th>CUSTOMER</th><th>PROJECT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>INVOICE</th><th>DELETE</th></tr></thead><tbody>
             ${d.payments.map((p) => {
               const pr = d.projects.find((x) => x.id === p.projectId);
               const cust = d.users.find((u) => u.id === p.customerId);
-              return `<tr><td><strong>${p.invoiceNo}</strong></td><td>${cust?.name || ''}</td><td>${pr?.title || p.projectId}</td><td>${p.date}</td><td>${p.method || 'UPI'}</td><td style="color:#15803d;font-weight:700;">${S.inr(p.amount)}</td><td><button type="button" class="chip" data-view-inv="${p.id}">View Invoice</button></td></tr>`;
-            }).join('') || '<tr><td colspan="7">No payments recorded yet.</td></tr>'}
+              return `<tr><td><strong>${p.invoiceNo}</strong></td><td>${cust?.name || ''}</td><td>${pr?.title || p.projectId}</td><td>${p.date}</td><td>${p.method || 'UPI'}</td><td style="color:#15803d;font-weight:700;">${S.inr(p.amount)}</td><td><button type="button" class="chip" data-view-inv="${p.id}">View Invoice</button></td><td><button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-pay="${p.id}">${M.I('trash', 13)} Delete</button></td></tr>`;
+            }).join('') || '<tr><td colspan="8">No payments recorded yet.</td></tr>'}
           </tbody></table>
         </div>`;
     }
@@ -1057,8 +1067,8 @@
         </div></div>
         <div class="card data-table-wrap">
           <div class="card-title-row" style="margin-bottom:10px;"><h3 class="card-title">Staff Login / Logout Transactions</h3><button type="button" id="attDlReportBtn" class="chip">${M.I('download', 14)} Download Report</button></div>
-          <table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>LOGIN TIME</th><th>LOGOUT TIME</th><th>TOTAL HOURS</th><th>STATUS</th></tr></thead><tbody>
-            ${filteredAtt.map((a) => { const emp = d.users.find((u) => u.id === a.employeeId); return `<tr><td><strong>${emp?.name || a.employeeId}</strong><div style="font-size:11px;color:var(--text-400);">${emp?.empCode || ''} • ${emp?.designation || ''}</div></td><td>${a.date}</td><td>${a.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td></tr>`; }).join('') || '<tr><td colspan="7">No attendance records yet.</td></tr>'}
+          <table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DATE</th><th>WORK MODE</th><th>LOGIN TIME</th><th>LOGOUT TIME</th><th>TOTAL HOURS</th><th>STATUS</th><th>DELETE</th></tr></thead><tbody>
+            ${filteredAtt.map((a) => { const emp = d.users.find((u) => u.id === a.employeeId); return `<tr><td><strong>${emp?.name || a.employeeId}</strong><div style="font-size:11px;color:var(--text-400);">${emp?.empCode || ''} • ${emp?.designation || ''}</div></td><td>${a.date}</td><td>${a.workMode || 'Office'}</td><td>${a.checkIn || '—'}</td><td>${a.checkOut || '—'}</td><td>${a.workingHours || '—'}</td><td><span class="status-pill st-green">${a.status}</span></td><td><button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-att="${a.id}">${M.I('trash', 13)} Delete</button></td></tr>`; }).join('') || '<tr><td colspan="8">No attendance records yet.</td></tr>'}
           </tbody></table>
         </div>`;
     }
@@ -1117,6 +1127,7 @@
       <div class="card" style="margin-top:14px;">
         <h3 class="card-title" style="margin-bottom:8px;">System & Database Sync Summary</h3>
         <p style="font-size:13px;color:var(--text-700);margin:0;">Projects: <strong>${d.projects.length}</strong> • Customers: <strong>${d.users.filter((u) => u.role === 'customer').length}</strong> • Employees: <strong>${emps.length}</strong> • Documents: <strong>${d.documents.length}</strong> • Payments: <strong>${d.payments.length}</strong> • Meetings: <strong>${d.meetings.length}</strong></p>
+        <button type="button" id="clearAllDataBtn" class="chip" style="margin-top:10px;border-color:#fca5a5;color:#b91c1c;font-weight:700;">${M.I('trash', 14)} Clear All Existing / Demo Data</button>
       </div>`;
   }
 
@@ -1132,7 +1143,7 @@
       <div class="grid-2">
         <div class="card"><div class="list-stack">${d.queries.map((item) => {
           const pr = d.projects.find((p) => p.id === item.projectId);
-          return `<div class="list-row" style="cursor:pointer;${q?.id === item.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}" data-pick-q="${item.id}"><div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${pr?.title || item.projectId} • By ${item.raisedByName} • ${item.date}</div></div><span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span></div>`;
+          return `<div class="list-row" style="cursor:pointer;${q?.id === item.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}" data-pick-q="${item.id}"><div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${pr?.title || item.projectId} • By ${item.raisedByName} • ${item.date}</div></div><span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span><button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;padding:4px 8px;" data-del-q="${item.id}" onclick="event.stopPropagation()">${M.I('trash', 12)}</button></div>`;
         }).join('') || '<div style="font-size:13px;color:var(--text-500);">No queries raised yet.</div>'}</div></div>
         <div class="card">
           ${q ? `<div class="card-title-row"><strong>${q.title}</strong>${q.status !== 'Resolved' ? `<button type="button" class="btn-primary btn-sm" data-resolve-q="${q.id}">Mark Resolved</button>` : '<span class="status-pill st-green">Resolved</span>'}</div>
@@ -2056,6 +2067,149 @@
       S.downloadTextFile('sanctions-attendance-report.csv', rows.join('\n'), 'text/csv');
     };
     if (document.getElementById('backupJsonBtn')) document.getElementById('backupJsonBtn').onclick = () => S.downloadTextFile('sanctions-project-backup.json', JSON.stringify(d, null, 2), 'application/json');
+
+    document.querySelectorAll('[data-del-proj]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const pid = el.dataset.delProj;
+        const p = d.projects.find((x) => x.id === pid);
+        if (!p || !window.confirm(`Delete project "${p.title}" (${p.id}) and all its related records permanently?`)) return;
+        try {
+          for (const tbl of ['project_history', 'communications', 'activity_logs', 'task_submissions', 'site_visits', 'documents', 'payments', 'expenses', 'meetings', 'project_assignments', 'project_customers']) {
+            await window.sb.from(tbl).delete().eq('project_id', pid);
+          }
+          const { error } = await window.sb.from('projects').delete().eq('id', pid);
+          if (error) throw error;
+          if (st.selectedProjectId === pid) { st.selectedProjectId = null; st.page = 'projects'; }
+          await S.loadAllData(); S.toast('Project deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-cust]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const cid = el.dataset.delCust;
+        const c = d.users.find((x) => x.id === cid && x.role === 'customer');
+        if (!c || !window.confirm(`Delete customer "${c.name}" permanently?`)) return;
+        try {
+          await window.sb.from('project_customers').delete().eq('customer_id', cid);
+          await window.sb.from('payments').delete().eq('customer_id', cid);
+          await window.sb.from('meetings').delete().eq('customer_id', cid);
+          const { error } = await window.sb.from('customers').delete().eq('id', cid);
+          if (error) throw error;
+          if (c.profileId) await S.callAdminUserApi({ action: 'delete', userId: c.profileId }).catch(() => {});
+          if (st.selectedCustomerId === cid) { st.selectedCustomerId = null; st.page = 'customers'; }
+          await S.loadAllData(); S.toast('Customer deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-emp]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const eid = el.dataset.delEmp;
+        const e = d.users.find((x) => x.id === eid && x.role === 'employee');
+        if (!e || !window.confirm(`Delete employee "${e.name}" (${e.empCode || e.id}) permanently?`)) return;
+        try {
+          await window.sb.from('project_assignments').delete().eq('employee_id', eid);
+          await window.sb.from('attendance').delete().eq('employee_id', eid);
+          const { error } = await window.sb.from('employees').delete().eq('id', eid);
+          if (error) throw error;
+          if (e.profileId) await S.callAdminUserApi({ action: 'delete', userId: e.profileId }).catch(() => {});
+          await S.loadAllData(); S.toast('Employee deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-mtg]').forEach((el) => {
+      el.onclick = async () => {
+        const mid = el.dataset.delMtg;
+        if (!window.confirm('Delete this meeting permanently?')) return;
+        try {
+          const { error } = await window.sb.from('meetings').delete().eq('id', mid);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Meeting deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-sub]').forEach((el) => {
+      el.onclick = async () => {
+        const sid = el.dataset.delSub;
+        if (!window.confirm('Delete this submission permanently?')) return;
+        try {
+          const { error } = await window.sb.from('task_submissions').delete().eq('id', sid);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Submission deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-pay]').forEach((el) => {
+      el.onclick = async () => {
+        const pid = el.dataset.delPay;
+        if (!window.confirm('Delete this payment record permanently?')) return;
+        try {
+          const { error } = await window.sb.from('payments').delete().eq('id', pid);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Payment deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-att]').forEach((el) => {
+      el.onclick = async () => {
+        const aid = el.dataset.delAtt;
+        if (!window.confirm('Delete this attendance record permanently?')) return;
+        try {
+          const { error } = await window.sb.from('attendance').delete().eq('id', aid);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('Attendance deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    document.querySelectorAll('[data-del-q]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const qid = el.dataset.delQ;
+        const item = d.queries.find((x) => x.id === qid);
+        if (!window.confirm('Delete this query/conversation permanently?')) return;
+        try {
+          if (item?.projectId) {
+            await window.sb.from('communications').delete().eq('project_id', item.projectId).eq('subject', item.title);
+          } else {
+            await window.sb.from('communications').delete().eq('id', qid);
+          }
+          if (st.selectedQueryId === qid) st.selectedQueryId = null;
+          await S.loadAllData(); S.toast('Query deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    if (document.getElementById('clearAllDataBtn')) document.getElementById('clearAllDataBtn').onclick = async () => {
+      if (!window.confirm('WARNING: This will permanently delete ALL existing projects, customers, employees, documents, meetings, payments, attendance, and queries. Continue?')) return;
+      const btn = document.getElementById('clearAllDataBtn');
+      btn.disabled = true; btn.textContent = 'Clearing all data...';
+      try {
+        for (const tbl of ['project_history', 'communications', 'notifications', 'activity_logs', 'task_submissions', 'site_visits', 'documents', 'payments', 'expenses', 'meetings', 'attendance', 'project_assignments', 'project_customers', 'projects']) {
+          await window.sb.from(tbl).delete().neq('id', '00000000-0000-0000-0000-000000000000');
+        }
+        const nonAdmins = d.users.filter((u) => u.role === 'customer' || u.role === 'employee');
+        for (const c of d.users.filter((u) => u.role === 'customer')) await window.sb.from('customers').delete().eq('id', c.id);
+        for (const e of d.users.filter((u) => u.role === 'employee')) await window.sb.from('employees').delete().eq('id', e.id);
+        for (const u of nonAdmins) {
+          if (u.profileId) await S.callAdminUserApi({ action: 'delete', userId: u.profileId }).catch(() => {});
+        }
+        await S.loadAllData();
+        S.toast('All existing & demo data cleared!');
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Clear All Existing / Demo Data';
+      }
+    };
   }
 
   window.AdminPortal = { ADMIN_SIDEBAR, ADMIN_MOBILE_FOOTER, renderTimeline, renderProjectDocsWorkspace, downloadProjectZip, renderAdminPage, bindAdminEvents };
