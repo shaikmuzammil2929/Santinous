@@ -533,6 +533,28 @@
       return `${window.location.origin}/`;
     },
 
+    saveSessionPwd(uid, pw) {
+      if (!uid || !pw) return;
+      this.state.lastSetPasswords = this.state.lastSetPasswords || {};
+      this.state.lastSetPasswords[uid] = pw;
+      try {
+        const map = JSON.parse(sessionStorage.getItem('sanctions_session_pwds') || '{}');
+        map[uid] = pw;
+        sessionStorage.setItem('sanctions_session_pwds', JSON.stringify(map));
+      } catch {}
+    },
+
+    getSessionPwd(uid) {
+      if (!uid) return '';
+      if (this.state.lastSetPasswords?.[uid]) return this.state.lastSetPasswords[uid];
+      try {
+        const map = JSON.parse(sessionStorage.getItem('sanctions_session_pwds') || '{}');
+        return map[uid] || '';
+      } catch {
+        return '';
+      }
+    },
+
     buildWhatsAppMessage(u, loginPassword) {
       const loginUrl = this.getLoginUrl();
       const lines = ['Welcome to Sanctions Project!', '', `Name: ${u.name}`];

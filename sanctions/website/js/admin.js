@@ -678,7 +678,7 @@
           <div class="card">
             <h3 class="card-title" style="margin-bottom:8px;">Create Password & Share via WhatsApp</h3>
             <div style="font-size:12px;color:var(--text-500);margin-bottom:8px;">Passwords are stored as secure cryptographic hashes. Use the setup link or set a password below.</div>
-            <div class="input-group"><input id="credPwdInp" placeholder="Enter new password (min 6 chars)" /></div>
+            <div class="input-group"><input id="credPwdInp" value="${S.getSessionPwd(c.id)}" placeholder="Enter new password (min 6 chars)" /></div>
             <button type="button" id="credSetBtn" class="btn-primary btn-sm" style="margin-bottom:12px;">${M.I('key', 14)} Set / Reset Password</button>
             <div style="font-size:12px;font-weight:700;margin-bottom:4px;">WhatsApp Recipient Mobile Number (Editable)</div>
             <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
@@ -770,7 +770,7 @@
           </div>
           <div class="card">
             <h3 class="card-title" style="margin-bottom:8px;">Create Password & Share via WhatsApp</h3>
-            <div class="input-group"><input id="credPwdInp" placeholder="Enter new password (min 6 chars)" /></div>
+            <div class="input-group"><input id="credPwdInp" value="${S.getSessionPwd(e.id)}" placeholder="Enter new password (min 6 chars)" /></div>
             <button type="button" id="credSetBtn" class="btn-primary btn-sm" style="margin-bottom:12px;">${M.I('key', 14)} Set / Reset Password</button>
             <div style="font-size:12px;font-weight:700;margin-bottom:4px;">WhatsApp Recipient Mobile Number (Editable)</div>
             <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
@@ -1501,6 +1501,7 @@
             }, { onConflict: 'profile_id' }).select().single();
             if (cErr) throw cErr;
             customerId = newCust.id;
+            S.saveSessionPwd(customerId, cPwd);
           }
         }
 
@@ -1696,6 +1697,7 @@
         }).select().single();
         if (error) throw error;
         await S.loadAllData();
+        S.saveSessionPwd(newEmp.id, pwd);
         st.selectedEmployeeId = newEmp.id;
         st.waRecipientPhone = phone;
         st.lastSetupLink = authRes.setupLink;
@@ -1715,8 +1717,7 @@
         if (pw.length < 6) return S.toast('Password must be at least 6 characters');
         try {
           await S.callAdminUserApi({ action: 'reset_password', userId: targetUser.profileId, newPassword: pw });
-          st.lastSetPasswords = st.lastSetPasswords || {};
-          st.lastSetPasswords[targetUser.id] = pw;
+          S.saveSessionPwd(targetUser.id, pw);
           S.toast(`Password updated in Supabase Auth for ${targetUser.name}!`);
         } catch (err) {
           S.toast(`Error: ${err.message}`);
@@ -1727,7 +1728,15 @@
         const rawPhone = (document.getElementById('waRecipInp').value || targetUser.phone || '').replace(/\D/g, '');
         if (!rawPhone) return S.toast('Enter a valid WhatsApp recipient number');
         const waPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-        const pwdToShare = document.getElementById('credPwdInp')?.value.trim() || st.lastSetPasswords?.[targetUser.id] || '';
+        let pwdToShare = document.getElementById('credPwdInp')?.value.trim() || S.getSessionPwd(targetUser.id) || '';
+        if (!pwdToShare) {
+          const entered = window.prompt(`Enter Login Password for ${targetUser.name} to include in WhatsApp:`, '');
+          if (entered && entered.trim()) {
+            pwdToShare = entered.trim();
+            S.saveSessionPwd(targetUser.id, pwdToShare);
+            if (document.getElementById('credPwdInp')) document.getElementById('credPwdInp').value = pwdToShare;
+          }
+        }
         const msg = encodeURIComponent(S.buildWhatsAppMessage(targetUser, pwdToShare));
         window.open(`https://wa.me/${waPhone}?text=${msg}`, '_blank');
       };
