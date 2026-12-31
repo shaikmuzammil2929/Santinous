@@ -149,7 +149,7 @@
             <span style="font-size:12px;font-weight:700;">${gm.connected ? `✓ Google Meet Connected (${gm.email || 'Active'})` : '⚠ Google Calendar not connected yet'}</span>
             <button type="button" id="modalConnectGmeetBtn" class="chip" style="padding:4px 10px;font-size:11.5px;">${gm.connected ? 'Reconnect' : 'Connect Google Meet Now'}</button>
           </div>
-          <div class="input-group"><input id="smTitle" placeholder="Meeting Title *" value="Project Review Meeting" /></div>
+          <div class="input-group"><input id="smTitle" placeholder="Meeting Title *" value="" /></div>
           <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Created Project *</div>
           <div class="input-group"><select id="smProj"><option value="">-- Select Project to Discuss * --</option>${d.projects.map((p) => `<option value="${p.id}">${p.title} (${p.id})</option>`).join('')}</select></div>
           <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Existing Customer (Optional)</div>
@@ -245,7 +245,7 @@
           <div class="input-group"><select id="pmProj">${d.projects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
           <div class="input-group"><select id="pmCust">${custs.map((c) => `<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
           <div class="form-grid-2">
-            <div class="input-group"><input id="pmAmt" type="number" placeholder="Amount (₹)" value="100000" /></div>
+            <div class="input-group"><input id="pmAmt" type="number" placeholder="Amount (₹) *" value="" /></div>
             <div class="input-group"><select id="pmMethod"><option>UPI</option><option>NEFT / RTGS</option><option>Bank Transfer</option><option>Cheque</option></select></div>
           </div>
           <div class="input-group"><input id="pmRef" value="TXN-${Date.now().toString().slice(-6)}" placeholder="Transaction Ref" /></div>

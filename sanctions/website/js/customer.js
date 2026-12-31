@@ -128,13 +128,15 @@
       const approvedDrawings = d.updateApprovals.filter((u) => u.projectId === p.id && u.customerVisible && u.status === 'Approved');
       const pComms = d.queries.filter((q) => q.projectId === p.id);
       const stageStates = [
-        { title: 'Deal Won', role: 'Admin', state: 'done', label: 'Completed' },
-        { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus },
-        { title: 'Documents Received', role: 'Customer', state: p.docsReceivedStatus === 'Completed' ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: p.docsReceivedStatus },
-        { title: 'Design in Progress', role: 'Team', state: p.designStatus === 'Approved' ? 'done' : 'active', label: p.designStatus },
-        { title: 'Client Approval', role: 'You', state: p.customerApprovalStatus === 'Approved' ? 'done' : (p.designStatus === 'Approved' ? 'review' : 'pending'), label: p.customerApprovalStatus },
-        { title: 'Completed', role: 'Admin', state: p.status === 'Completed' ? 'done' : 'pending', label: p.status === 'Completed' ? 'Completed' : 'Pending' },
+        { title: 'Deal Won', role: 'Admin', state: 'done', label: 'Completed', detail: 'Project created and confirmed by Admin.' },
+        { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'active', label: p.siteVisitStatus || 'Pending', detail: p.siteVisitStatus === 'Completed' ? `Completed by ${p.siteVisitBy || 'Engineer'}${p.siteVisitDate ? ` on ${p.siteVisitDate}` : ''}${p.siteVisitRemarks ? ` — ${p.siteVisitRemarks}` : ''}` : 'Site inspection scheduled / awaiting engineer update.' },
+        { title: 'Documents Received', role: 'Customer', state: p.docsReceivedStatus === 'Completed' ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: p.docsReceivedStatus || 'Pending', detail: pDocs.length ? `${pDocs.length} document(s) uploaded.` : 'Upload required site & ownership documents.' },
+        { title: 'Design in Progress', role: 'Team', state: p.designStatus === 'Approved' ? 'done' : ((p.docsReceivedStatus === 'Completed' || p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval') ? 'active' : 'pending'), label: p.designStatus || 'Pending', detail: p.designStatus === 'Approved' ? 'Design drawings approved by Admin.' : 'Architectural & sanction drawings begin once documents are received.' },
+        { title: 'Client Approval', role: 'You', state: p.customerApprovalStatus === 'Approved' ? 'done' : (p.designStatus === 'Approved' ? 'review' : 'pending'), label: p.customerApprovalStatus || 'Pending', detail: approvedDrawings.length ? `${approvedDrawings.length} Admin-approved drawing(s) ready for your review.` : 'Approved drawings will appear here for your confirmation.' },
+        { title: 'Completed', role: 'Admin', state: p.status === 'Completed' ? 'done' : 'pending', label: p.status === 'Completed' ? 'Completed' : 'Pending', detail: p.status === 'Completed' ? 'Project sanctions & handover completed.' : 'Final completion after client approval and handover.' },
       ];
+      const activeStageIdx = typeof st.selectedCustStageIdx === 'number' ? st.selectedCustStageIdx : Math.max(0, stageStates.findIndex((s) => s.state !== 'done'));
+      const selStage = stageStates[activeStageIdx] || stageStates[0];
       return `
         <div class="page-head">
           <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
@@ -143,10 +145,23 @@
 
         <div class="pipeline-stepper">
           ${stageStates.map((s, idx) => `
-            <div class="step-node ${s.state}">
+            <div class="step-node ${s.state}" data-cust-stage="${idx}" style="cursor:pointer;${activeStageIdx === idx ? 'background:#f0fdf4;border-radius:10px;padding:6px 8px;border:1px solid #bbf7d0;' : ''}">
               <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
               <div class="step-meta"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
             </div>`).join('')}
+        </div>
+
+        <div class="card" style="background:#f8fafc;border:1px solid #cbd5e1;">
+          <div class="card-title-row" style="margin-bottom:6px;">
+            <strong style="font-size:14px;">Stage ${activeStageIdx + 1}: ${selStage.title} (${selStage.role})</strong>
+            <span class="status-pill ${selStage.state === 'done' ? 'st-green' : selStage.state === 'active' || selStage.state === 'review' ? 'st-blue' : 'st-amber'}">${selStage.label}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-700);margin-bottom:10px;">${selStage.detail}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${activeStageIdx === 2 ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc">${M.I('upload', 14)} Upload Documents</button>` : ''}
+            ${activeStageIdx === 4 && approvedDrawings.length && p.customerApprovalStatus !== 'Approved' ? `<button type="button" class="btn-primary btn-sm" onclick="document.getElementById('custApproveDesignBtn')?.click()">✓ Approve Design</button>` : ''}
+            <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Query</button>
+          </div>
         </div>
 
         <div class="card">
@@ -300,7 +315,8 @@
   function bindCustomerEvents(user, render) {
     const st = S.state;
     const d = st.data;
-    document.querySelectorAll('[data-cust-proj]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.custProj; st.page = 'projectDetail'; render(); }; });
+    document.querySelectorAll('[data-cust-proj]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.custProj; st.selectedCustStageIdx = null; st.page = 'projectDetail'; render(); }; });
+    document.querySelectorAll('[data-cust-stage]').forEach((el) => { el.onclick = () => { st.selectedCustStageIdx = Number(el.dataset.custStage); render(); }; });
     document.querySelectorAll('[data-cust-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.custWs; st.page = 'projectDocsWorkspace'; render(); }; });
     if (document.getElementById('dlAllDocsBtn')) document.getElementById('dlAllDocsBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'docs', user);
     if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => window.AdminPortal.downloadProjectZip(st.selectedProjectId, 'drws', user);
