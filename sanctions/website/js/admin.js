@@ -346,7 +346,16 @@
         <div class="search-bar">${M.I('search', 16)}<input id="projSearchInp" value="${st.projectSearch}" placeholder="Search projects by name or ID..." /></div>
         <div class="chips-scroll">${cats.map((c) => `<button type="button" class="chip ${st.allProjectsFilter === c ? 'active' : ''}" data-pf="${c}">${c}</button>`).join('')}</div>
 
-        ${viewMode === 'pipeline' ? `
+        ${viewMode === 'pipeline' ? (() => {
+          const STAGE_META = [
+            { bg: '#eefaf2', border: '#bbf7d0', color: '#15803d', badge: '#16a34a', icon: M.I('tasks', 15) },
+            { bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8', badge: '#2563eb', icon: M.I('siteVisits', 15) },
+            { bg: '#f5f3ff', border: '#ddd6fe', color: '#6d28d9', badge: '#7c3aed', icon: M.I('documents', 15) },
+            { bg: '#fff7ed', border: '#fed7aa', color: '#c2410c', badge: '#ea580c', icon: M.I('drawings', 15) },
+            { bg: '#ecfeff', border: '#a5f3fc', color: '#0e7490', badge: '#0891b2', icon: M.I('customers', 15) },
+            { bg: '#eefaf2', border: '#bbf7d0', color: '#15803d', badge: '#16a34a', icon: M.I('approvals', 15) },
+          ];
+          return `
           <div class="pipeline-stepper">
             ${S.APPROVAL_STAGES.map((stg, idx) => `
               <div class="step-node ${idx === 0 ? 'done' : ''}">
@@ -355,27 +364,39 @@
               </div>`).join('')}
           </div>
           <div class="pipeline-board">
-            ${stageCounts.map((col) => `
-              <div class="pipeline-col">
-                <div class="pipeline-col-head"><span>${col.stg}</span><span class="pipeline-count-badge">${col.items.length}</span></div>
+            ${stageCounts.map((col) => {
+              const meta = STAGE_META[col.idx] || STAGE_META[0];
+              return `
+              <div class="pipeline-col" data-drop-stage="${col.idx}" style="background:${meta.bg};border-color:${meta.border};">
+                <div class="pipeline-col-head" style="border-color:${meta.border};color:${meta.color};">
+                  <span style="display:inline-flex;align-items:center;gap:6px;">${meta.icon}<span>${col.stg}</span></span>
+                  <span class="pipeline-count-badge" style="background:${meta.badge};">${col.items.length}</span>
+                </div>
                 ${col.items.map((p) => {
                   const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
                   return `
-                    <div class="pipeline-card" data-open-project="${p.id}">
-                      <strong style="font-size:13px;display:block;">${p.title}</strong>
-                      <div style="font-size:11px;color:var(--text-500);">${client?.name || 'Client'} • ${p.type}</div>
+                    <div class="pipeline-card" draggable="true" data-drag-proj="${p.id}" data-open-project="${p.id}">
+                      <strong style="font-size:13px;display:block;color:#0f172a;">${p.title}</strong>
+                      <div style="font-size:11px;color:#64748b;">${client?.name || 'Client'} • ${p.type}</div>
                     </div>`;
-                }).join('') || '<div style="font-size:11.5px;color:var(--text-400);padding:6px 0;">Empty</div>'}
-              </div>`).join('')}
+                }).join('') || '<div style="font-size:11.5px;color:#94a3b8;padding:6px 0;">Empty</div>'}
+              </div>`;
+            }).join('')}
           </div>
           <div class="pipeline-summary-grid">
-            ${stageCounts.map((col) => `
-              <div class="card" style="margin-bottom:0;padding:12px;">
-                <div style="font-size:20px;font-weight:800;">${col.items.length}</div>
-                <div style="font-size:12px;color:var(--text-500);">${col.stg}</div>
-              </div>`).join('')}
-          </div>
-        ` : `
+            ${stageCounts.map((col) => {
+              const meta = STAGE_META[col.idx] || STAGE_META[0];
+              return `
+              <div class="card" style="margin-bottom:0;padding:12px;display:flex;align-items:center;gap:10px;border-color:${meta.border};">
+                <div style="width:36px;height:36px;border-radius:10px;background:${meta.bg};color:${meta.color};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${meta.icon}</div>
+                <div>
+                  <div style="font-size:19px;font-weight:800;line-height:1.1;">${col.items.length}</div>
+                  <div style="font-size:11.5px;color:var(--text-500);">${col.stg}</div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        })() : `
           <div class="list-stack">
             ${list.map((p) => {
               const client = d.users.find((u) => (p.customerIds || []).includes(u.id));
@@ -1163,7 +1184,7 @@
       <div class="page-head">
         <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="projects">← Back</button><h1 class="page-title">${p.title}</h1></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Update Payment</button>
+          <button type="button" class="chip" data-open-pay="${p.id}">${M.I('payments', 14)} Record Payment</button>
           <button type="button" class="chip" id="openEditProjBtn">${M.I('edit', 14)} Edit Project</button>
           <select class="chip" id="wsStatusSelect">${S.COMMON_STATUSES.map((cs) => `<option value="${cs}" ${p.status === cs ? 'selected' : ''}>${cs}</option>`).join('')}</select>
           ${isOnHold ? `<button type="button" id="resumeProjBtn" class="btn-primary btn-sm">${M.I('resume', 15)} Resume</button>` : `<button type="button" id="holdProjBtn" class="btn-outline btn-sm" style="border-color:#d97706;color:#b45309;width:auto;">${M.I('hold', 15)} Hold</button>`}
@@ -1196,7 +1217,7 @@
       <div class="card">
         <div class="card-title-row" style="margin-bottom:8px;">
           <h3 class="card-title">Payment Summary & History</h3>
-          <button type="button" class="btn-primary btn-sm" data-open-pay="${p.id}">${M.I('plus', 14)} Update Payment</button>
+          <button type="button" class="btn-primary btn-sm" data-open-pay="${p.id}">${M.I('plus', 14)} Record Payment</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;">
           <div style="background:#f8fafc;padding:10px;border-radius:10px;"><div style="font-size:11.5px;color:var(--text-500);">Total Value</div><strong>${S.inr(pFin.totalValue)}</strong></div>
@@ -1291,6 +1312,31 @@
     document.querySelectorAll('[data-view-docs-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.viewDocsWs; st.page = 'projectDocsWorkspace'; render(); }; });
     document.querySelectorAll('[data-pf]').forEach((el) => { el.onclick = () => { st.allProjectsFilter = el.dataset.pf; render(); }; });
     document.querySelectorAll('[data-pview]').forEach((el) => { el.onclick = () => { st.projViewMode = el.dataset.pview; render(); }; });
+    document.querySelectorAll('[data-drag-proj]').forEach((el) => {
+      el.ondragstart = (e) => { e.dataTransfer?.setData('text/plain', el.dataset.dragProj); };
+    });
+    document.querySelectorAll('[data-drop-stage]').forEach((col) => {
+      col.ondragover = (e) => { e.preventDefault(); };
+      col.ondrop = async (e) => {
+        e.preventDefault();
+        const pid = e.dataTransfer?.getData('text/plain');
+        const idx = Number(col.dataset.dropStage);
+        if (!pid || Number.isNaN(idx)) return;
+        const p = d.projects.find((x) => x.id === pid);
+        if (!p) return;
+        const newProgress = Math.round(((idx + 1) / S.APPROVAL_STAGES.length) * 100);
+        const updates = { approval_stage_index: idx, progress: newProgress };
+        if (idx === 5) updates.status = 'Completed';
+        try {
+          const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+          if (error) throw error;
+          await S.logActivity(`Moved ${p.title} to ${S.APPROVAL_STAGES[idx]}`, p.id);
+          await S.loadAllData();
+          S.toast(`Moved to ${S.APPROVAL_STAGES[idx]}`);
+          render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
     document.querySelectorAll('[data-open-pay]').forEach((el) => { el.onclick = () => { st.modal = { type: 'updatePayment', projectId: el.dataset.openPay }; render(); }; });
     const updateRemDue = () => {
       const v = Number(document.getElementById('cpVal')?.value || 0);
