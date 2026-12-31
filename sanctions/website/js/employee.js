@@ -386,20 +386,26 @@
 
   function renderSharedProfile(user) {
     return `
-      <div class="page-head"><h1 class="page-title">My Profile</h1></div>
+      <div class="page-head"><h1 class="page-title">Profile & Settings</h1></div>
       <div class="grid-2">
         <div class="card">
-          <p><strong>Name:</strong> ${user.name}</p>
-          <p><strong>Role:</strong> ${user.designation || user.role.toUpperCase()} ${user.empCode ? `(${user.empCode})` : user.customerCode ? `(${user.customerCode})` : ''}</p>
-          <p><strong>Email:</strong> ${user.email}</p>
-          <p><strong>Phone:</strong> ${user.phone}</p>
-          ${user.workMode ? `<p><strong>Work Mode:</strong> ${user.workMode}</p>` : ''}
-          <button type="button" id="profLogoutBtn" class="btn-outline btn-danger">${M.I('logout', 15)} Logout</button>
+          <h3 class="card-title" style="margin-bottom:10px;">Account Details</h3>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Full Name</div>
+          <div class="input-group"><input id="profNameInp" value="${user.name || ''}" placeholder="Full Name" /></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Mobile Number</div>
+          <div class="input-group"><input id="profPhoneInp" value="${user.phone || ''}" placeholder="Mobile Number" /></div>
+          <p style="font-size:12.5px;margin:4px 0;"><strong>Role:</strong> ${user.designation || user.role.toUpperCase()} ${user.empCode ? `(${user.empCode})` : user.customerCode ? `(${user.customerCode})` : ''}</p>
+          <p style="font-size:12.5px;margin:4px 0;"><strong>Email:</strong> ${user.email}</p>
+          ${user.workMode || user.work_mode ? `<p style="font-size:12.5px;margin:4px 0;"><strong>Work Mode:</strong> ${user.workMode || user.work_mode}</p>` : ''}
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" id="profSaveBtn" class="btn-primary btn-sm">Save Profile</button>
+            <button type="button" id="profLogoutBtn" class="btn-outline btn-danger btn-sm" style="width:auto;">${M.I('logout', 15)} Logout</button>
+          </div>
         </div>
         <div class="card">
           <h3 class="card-title" style="margin-bottom:10px;">Change Password</h3>
           <div class="input-group"><input id="cpOld" type="password" placeholder="Current Password" /></div>
-          <div class="input-group"><input id="cpNew" type="password" placeholder="New Password" /></div>
+          <div class="input-group"><input id="cpNew" type="password" placeholder="New Password (min 6 chars)" /></div>
           <button type="button" id="cpSavePwd" class="btn-primary">Update Password</button>
         </div>
       </div>`;

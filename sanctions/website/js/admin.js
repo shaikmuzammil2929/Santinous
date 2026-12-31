@@ -959,12 +959,64 @@
 
     if (st.page === 'queries') return renderQueriesPage(user);
 
+    const emps = d.users.filter((u) => u.role === 'employee');
     return `
-      <div class="page-head"><h1 class="page-title">Settings</h1><div style="display:flex;gap:8px;"><button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Export Backup (JSON)</button></div></div>
-      <div class="card">
-        <h3 class="card-title" style="margin-bottom:8px;">Sanctions — Cloud Database & Security</h3>
-        <p style="font-size:13px;color:var(--text-700);margin:0 0 8px;">Connected to <strong>Supabase Authentication, PostgreSQL (RLS) & Private Storage</strong> with live Realtime synchronization across Admin, Employee, and Customer portals.</p>
-        <p style="font-size:12.5px;color:var(--text-500);margin:0;">Google Meet Calendar Integration: <strong>${st.googleMeetStatus?.connected ? `Connected (${st.googleMeetStatus.email || 'Active'})` : 'Not Connected (Connect from Meetings)'}</strong></p>
+      <div class="page-head">
+        <h1 class="page-title">Settings</h1>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="syncRefreshBtn" class="chip">↻ Refresh Live Data</button>
+          <button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Export Backup (JSON)</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">Admin Profile & Account Settings</h3>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Display Name *</div>
+          <div class="input-group"><input id="setAdmName" value="${user.name || ''}" placeholder="Admin Name" /></div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Mobile Number</div>
+          <div class="input-group"><input id="setAdmPhone" value="${user.phone || ''}" placeholder="Admin Mobile" /></div>
+          <div style="font-size:12px;color:var(--text-500);margin-bottom:10px;">Email: <strong>${user.email}</strong> • Role: <strong>${String(user.role || 'admin').toUpperCase()}</strong></div>
+          <button type="button" id="setSaveAdmBtn" class="btn-primary btn-sm">Save Admin Profile</button>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">Change Admin Password</h3>
+          <div class="input-group"><input id="setNewPwd" type="password" placeholder="New Password (min 6 chars)" autocomplete="new-password" /></div>
+          <div class="input-group"><input id="setConfPwd" type="password" placeholder="Confirm New Password" autocomplete="new-password" /></div>
+          <button type="button" id="setSavePwdBtn" class="btn-primary btn-sm" style="margin-bottom:12px;">Update Password</button>
+          <div style="padding-top:10px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;color:var(--text-700);">Google Meet: <strong>${st.googleMeetStatus?.connected ? `Connected (${st.googleMeetStatus.email || 'Active'})` : 'Not Connected'}</strong></span>
+            <button type="button" id="connectGmeetBtn" class="chip">${st.googleMeetStatus?.connected ? 'Reconnect' : 'Connect Google Meet'}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3 class="card-title" style="margin-bottom:10px;">Employee Work Settings (${emps.length})</h3>
+        <div class="data-table-wrap">
+          <table class="data-table"><thead><tr><th>EMPLOYEE</th><th>DESIGNATION</th><th>WORK MODE</th><th>ACCOUNT STATUS</th></tr></thead><tbody>
+            ${emps.map((e) => `
+              <tr>
+                <td><strong>${e.name}</strong> <span style="font-size:11px;color:var(--text-400);">(${e.empCode})</span></td>
+                <td>${e.designation || '—'}</td>
+                <td>
+                  <select class="chip" data-set-emp-mode="${e.id}" style="padding:4px 10px;font-size:12px;">
+                    <option value="Work From Office" ${e.workMode === 'Work From Office' ? 'selected' : ''}>Work From Office</option>
+                    <option value="Work From Home" ${e.workMode === 'Work From Home' ? 'selected' : ''}>Work From Home</option>
+                  </select>
+                </td>
+                <td>
+                  <button type="button" class="status-pill ${e.status === 'Active' ? 'st-green' : 'st-red'}" style="border:none;cursor:pointer;" data-toggle-emp-status="${e.id}">${e.status}</button>
+                </td>
+              </tr>`).join('') || '<tr><td colspan="4">No employees yet.</td></tr>'}
+          </tbody></table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3 class="card-title" style="margin-bottom:8px;">System & Database Sync Summary</h3>
+        <p style="font-size:13px;color:var(--text-700);margin:0;">Projects: <strong>${d.projects.length}</strong> • Customers: <strong>${d.users.filter((u) => u.role === 'customer').length}</strong> • Employees: <strong>${emps.length}</strong> • Documents: <strong>${d.documents.length}</strong> • Payments: <strong>${d.payments.length}</strong> • Meetings: <strong>${d.meetings.length}</strong></p>
       </div>`;
   }
 
@@ -1777,6 +1829,45 @@
           if (error) throw error;
           await S.notify('employee', ex.submittedById, 'Expense Rejected', `${ex.title}: ${reason.trim()}`);
           await S.loadAllData(); S.toast('Expense rejected'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+
+    if (document.getElementById('syncRefreshBtn')) document.getElementById('syncRefreshBtn').onclick = async () => {
+      await S.loadAllData(); S.toast('Live data refreshed from Supabase!'); render();
+    };
+    if (document.getElementById('setSaveAdmBtn')) document.getElementById('setSaveAdmBtn').onclick = async () => {
+      const name = document.getElementById('setAdmName').value.trim();
+      const phone = document.getElementById('setAdmPhone').value.trim();
+      if (!name) return S.toast('Admin display name is required');
+      try {
+        const { error } = await window.sb.from('profiles').update({ name, phone }).eq('id', st.userId);
+        if (error) throw error;
+        st.currentUser.name = name; st.currentUser.phone = phone;
+        await S.loadAllData(); S.toast('Admin profile saved!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('setSavePwdBtn')) document.getElementById('setSavePwdBtn').onclick = async () => {
+      const p1 = document.getElementById('setNewPwd').value;
+      const p2 = document.getElementById('setConfPwd').value;
+      if (p1.length < 6) return S.toast('Password must be at least 6 characters');
+      if (p1 !== p2) return S.toast('Passwords do not match');
+      try {
+        const { error } = await window.sb.auth.updateUser({ password: p1 });
+        if (error) throw error;
+        S.toast('Admin password updated!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    document.querySelectorAll('[data-set-emp-mode]').forEach((el) => {
+      el.onchange = async () => {
+        const emp = d.users.find((u) => u.id === el.dataset.setEmpMode);
+        if (!emp) return;
+        const mode = el.value;
+        try {
+          const { error } = await window.sb.from('employees').update({ work_mode: mode }).eq('id', emp.id);
+          if (error) throw error;
+          if (emp.profileId) await window.sb.from('profiles').update({ work_mode: mode }).eq('id', emp.profileId);
+          await S.loadAllData(); S.toast(`${emp.name} work mode set to ${mode}`); render();
         } catch (err) { S.toast(`Error: ${err.message}`); }
       };
     });

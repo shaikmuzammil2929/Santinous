@@ -632,6 +632,19 @@
         await S.loadAllData(); render();
       } catch (err) { S.toast(`Error: ${err.message}`); }
     };
+    if (document.getElementById('profSaveBtn')) document.getElementById('profSaveBtn').onclick = async () => {
+      const name = (document.getElementById('profNameInp')?.value || '').trim();
+      const phone = (document.getElementById('profPhoneInp')?.value || '').trim();
+      if (!name) return S.toast('Name is required');
+      try {
+        const { error } = await window.sb.from('profiles').update({ name, phone }).eq('id', user.id);
+        if (error) throw error;
+        if (role === 'employee') await window.sb.from('employees').update({ name, phone }).eq('profile_id', user.id);
+        if (role === 'customer') await window.sb.from('customers').update({ name, phone }).eq('profile_id', user.id);
+        st.currentUser.name = name; st.currentUser.phone = phone;
+        await S.loadAllData(); S.toast('Profile updated in Supabase!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
     if (document.getElementById('cpSavePwd')) document.getElementById('cpSavePwd').onclick = async () => {
       const np = document.getElementById('cpNew').value; if (np.length < 6) return S.toast('Min 6 characters');
       try {
