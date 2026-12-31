@@ -280,17 +280,36 @@
           fileName: v.file_path || '',
         }));
 
-        const queries = (commRes.data || []).map((c) => ({
-          id: c.id,
-          projectId: c.project_id,
-          raisedById: c.sender_id,
-          raisedByName: c.sender_name,
-          title: c.subject,
-          desc: c.message,
-          date: (c.created_at || '').slice(0, 10),
-          status: c.status,
-          messages: [{ id: c.id, senderId: c.sender_id, senderName: c.sender_name, role: c.sender_role, text: c.message, time: (c.created_at || '').slice(0, 16).replace('T', ' ') }],
-        }));
+        const queryMap = new Map();
+        (commRes.data || []).forEach((c) => {
+          const key = `${c.project_id}::${c.subject}`;
+          const msg = {
+            id: c.id,
+            senderId: c.sender_id,
+            senderName: c.sender_name,
+            role: c.sender_role,
+            text: c.message,
+            time: (c.created_at || '').slice(0, 16).replace('T', ' '),
+          };
+          if (!queryMap.has(key)) {
+            queryMap.set(key, {
+              id: c.id,
+              projectId: c.project_id,
+              raisedById: c.sender_id,
+              raisedByName: c.sender_name,
+              title: c.subject,
+              desc: c.message,
+              date: (c.created_at || '').slice(0, 10),
+              status: c.status,
+              messages: [msg],
+            });
+          } else {
+            const qObj = queryMap.get(key);
+            qObj.messages.push(msg);
+            if (c.status === 'Resolved') qObj.status = 'Resolved';
+          }
+        });
+        const queries = Array.from(queryMap.values());
 
         const meetings = (mtgRes.data || []).map((m) => ({
           id: m.id,

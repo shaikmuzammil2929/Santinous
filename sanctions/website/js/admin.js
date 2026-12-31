@@ -920,7 +920,7 @@
               const pr = d.projects.find((x) => x.id === p.projectId);
               const cust = d.users.find((u) => u.id === p.customerId);
               return `<tr><td><strong>${p.invoiceNo}</strong></td><td>${cust?.name || ''}</td><td>${pr?.title || p.projectId}</td><td>${p.date}</td><td>${p.method || 'UPI'}</td><td>${p.ref}</td><td><strong>${S.inr(p.amount)}</strong></td><td><span class="status-pill st-green">${p.status}</span></td><td><button type="button" class="chip" data-view-inv="${p.id}">View Invoice</button></td></tr>`;
-            }).join('')}
+            }).join('') || '<tr><td colspan="9">No payments recorded yet.</td></tr>'}
           </tbody></table>
         </div>`;
     }
@@ -936,7 +936,7 @@
               const pend = Math.max(0, Number(p.value || 0) - rec);
               const pct = p.value ? Math.round((rec / p.value) * 100) : 0;
               return `<tr><td><strong>${p.title}</strong></td><td>${cust?.name || ''}</td><td>${S.inr(p.value)}</td><td style="color:#15803d;font-weight:700;">${S.inr(rec)}</td><td style="color:#b91c1c;font-weight:700;">${S.inr(pend)}</td><td>${pct}%</td></tr>`;
-            }).join('')}
+            }).join('') || '<tr><td colspan="6">No projects created yet.</td></tr>'}
           </tbody></table>
         </div>`;
     }
@@ -960,8 +960,12 @@
     if (st.page === 'queries') return renderQueriesPage(user);
 
     return `
-      <div class="page-head"><h1 class="page-title">Settings</h1><div style="display:flex;gap:8px;"><button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Data Backup (JSON)</button><button type="button" id="resetDemoBtn" class="chip">Reset Demo Data</button></div></div>
-      <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Sanctions Project — Security & Sync</h3><p style="font-size:13px;color:var(--text-700);">All passwords are stored as cryptographic hashes with temporary password-setup links. All modules synchronize through SanctionsStore.</p></div>`;
+      <div class="page-head"><h1 class="page-title">Settings</h1><div style="display:flex;gap:8px;"><button type="button" id="backupJsonBtn" class="btn-primary btn-sm">${M.I('download', 14)} Export Backup (JSON)</button></div></div>
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Sanctions — Cloud Database & Security</h3>
+        <p style="font-size:13px;color:var(--text-700);margin:0 0 8px;">Connected to <strong>Supabase Authentication, PostgreSQL (RLS) & Private Storage</strong> with live Realtime synchronization across Admin, Employee, and Customer portals.</p>
+        <p style="font-size:12.5px;color:var(--text-500);margin:0;">Google Meet Calendar Integration: <strong>${st.googleMeetStatus?.connected ? `Connected (${st.googleMeetStatus.email || 'Active'})` : 'Not Connected (Connect from Meetings)'}</strong></p>
+      </div>`;
   }
 
   function renderQueriesPage(user) {
@@ -969,13 +973,19 @@
     const d = st.data;
     const q = d.queries.find((x) => x.id === st.selectedQueryId) || d.queries[0];
     return `
-      <div class="page-head"><h1 class="page-title">Queries & Conversations</h1></div>
+      <div class="page-head">
+        <h1 class="page-title">Queries & Conversations (${d.queries.length})</h1>
+        <button type="button" class="btn-primary btn-sm" data-open-modal="raiseQuery">${M.I('plus', 14)} New Query</button>
+      </div>
       <div class="grid-2">
-        <div class="card"><div class="list-stack">${d.queries.map((item) => `<div class="list-row" style="cursor:pointer;" data-pick-q="${item.id}"><div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">By ${item.raisedByName} • ${item.date}</div></div><span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span></div>`).join('')}</div></div>
+        <div class="card"><div class="list-stack">${d.queries.map((item) => {
+          const pr = d.projects.find((p) => p.id === item.projectId);
+          return `<div class="list-row" style="cursor:pointer;${q?.id === item.id ? 'border-color:var(--green-600);background:var(--green-50);' : ''}" data-pick-q="${item.id}"><div style="flex:1;"><strong>${item.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${pr?.title || item.projectId} • By ${item.raisedByName} • ${item.date}</div></div><span class="status-pill ${item.status === 'Resolved' ? 'st-green' : 'st-amber'}">${item.status}</span></div>`;
+        }).join('') || '<div style="font-size:13px;color:var(--text-500);">No queries raised yet.</div>'}</div></div>
         <div class="card">
           ${q ? `<div class="card-title-row"><strong>${q.title}</strong>${q.status !== 'Resolved' ? `<button type="button" class="btn-primary btn-sm" data-resolve-q="${q.id}">Mark Resolved</button>` : '<span class="status-pill st-green">Resolved</span>'}</div>
             <div class="chat-thread">${(q.messages || []).map((m) => `<div class="chat-bubble ${m.role === 'admin' ? 'me' : 'other'}"><strong>${m.senderName}</strong><div>${m.text}</div><div class="chat-meta">${m.time}</div></div>`).join('')}</div>
-            <div style="display:flex;gap:8px;"><input id="admChatInp" class="input-group" style="margin:0;flex:1;" placeholder="Reply..." /><button type="button" id="admChatSend" class="btn-primary btn-sm">${M.I('send', 14)} Send</button></div>` : 'Select a query'}
+            <div style="display:flex;gap:8px;"><input id="admChatInp" class="input-group" style="margin:0;flex:1;" placeholder="Reply..." /><button type="button" id="admChatSend" class="btn-primary btn-sm">${M.I('send', 14)} Send</button></div>` : '<div style="font-size:13px;color:var(--text-500);">Select a query or click "+ New Query" to start a project conversation.</div>'}
         </div>
       </div>`;
   }
