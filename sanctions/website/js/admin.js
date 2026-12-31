@@ -479,6 +479,7 @@
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Mobile Number *</div><div class="input-group"><input id="cpClientMobile" value="${selectedCust ? selectedCust.phone : (st.cpDraftCPhone || '')}" ${selectedCust ? 'readonly' : ''} placeholder="10-digit mobile number" /></div></div>
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Company Name</div><div class="input-group"><input id="cpClientCompany" value="${selectedCust ? (selectedCust.company || '') : (st.cpDraftCCompany || '')}" ${selectedCust ? 'readonly' : ''} placeholder="Optional company name" /></div></div>
             <div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Client Address</div><div class="input-group"><input id="cpClientAddr" value="${selectedCust ? (selectedCust.address || '') : (st.cpDraftCAddr || '')}" ${selectedCust ? 'readonly' : ''} placeholder="Optional client address" /></div></div>
+            ${!isExisting ? `<div><div style="font-size:13px;font-weight:700;margin-bottom:5px;">Customer Login Password *</div><div class="input-group"><input id="cpClientPwd" type="text" value="${st.cpDraftCPwd || ''}" placeholder="Create password (min 6 chars)" /><button type="button" id="cpGenPwdBtn" class="chip" style="padding:4px 10px;font-size:11.5px;">Generate</button></div></div>` : ''}
           </div>
 
           <div style="font-size:13px;font-weight:700;margin-bottom:5px;">Assign Employees (Searchable Multi-Select)</div>
@@ -605,7 +606,6 @@
       return `
         <div class="page-head">
           <h1 class="page-title">Customers (${custs.length})</h1>
-          <button type="button" class="btn-primary btn-sm hanging-action" data-go="addCustomer">${M.I('plus', 15)} Add Customer</button>
         </div>
         <div class="search-bar">${M.I('search', 16)}<input id="custSearchInp" value="${st.customerSearch}" placeholder="Search customers by name, ID, mobile, email..." /></div>
         <div class="chips-scroll">${['All', 'Ongoing', 'Completed'].map((f) => `<button type="button" class="chip ${st.customerFilter === f ? 'active' : ''}" data-cflt="${f}">${f}</button>`).join('')}</div>
@@ -1425,7 +1425,14 @@
         if (document.getElementById('cpClientMobile')) st.cpDraftCPhone = document.getElementById('cpClientMobile').value;
         if (document.getElementById('cpClientCompany')) st.cpDraftCCompany = document.getElementById('cpClientCompany').value;
         if (document.getElementById('cpClientAddr')) st.cpDraftCAddr = document.getElementById('cpClientAddr').value;
+        if (document.getElementById('cpClientPwd')) st.cpDraftCPwd = document.getElementById('cpClientPwd').value;
       }
+    };
+    if (document.getElementById('cpGenPwdBtn')) document.getElementById('cpGenPwdBtn').onclick = () => {
+      const pwd = S.generatePassword(10);
+      st.cpDraftCPwd = pwd;
+      const inp = document.getElementById('cpClientPwd');
+      if (inp) inp.value = pwd;
     };
     if (document.getElementById('cpModeNewBtn')) document.getElementById('cpModeNewBtn').onclick = () => {
       saveCpDraft(); st.cpClientMode = 'new'; st.cpSelectedCustomerId = null; render();
@@ -1457,6 +1464,7 @@
       const cPhone = document.getElementById('cpClientMobile').value.trim();
       const cCompany = (document.getElementById('cpClientCompany')?.value || '').trim();
       const cAddr = (document.getElementById('cpClientAddr')?.value || '').trim();
+      const cPwd = (document.getElementById('cpClientPwd')?.value || '').trim();
       const val = Number(document.getElementById('cpVal').value || 0);
       const adv = Number(document.getElementById('cpAdv')?.value || 0);
 
@@ -1485,8 +1493,9 @@
           } else {
             const otherUser = d.users.find((u) => u.email.toLowerCase() === cEmail.toLowerCase());
             if (otherUser) throw new Error(`Email ${cEmail} is already registered as ${otherUser.role}. Use a different client email.`);
+            if (!cPwd || cPwd.length < 6) throw new Error('Please enter a Customer Login Password (min 6 characters) or click Generate.');
             const authRes = await S.callAdminUserApi({
-              action: 'create', email: cEmail, password: S.generatePassword(12),
+              action: 'create', email: cEmail, password: cPwd,
               name: cName, phone: cPhone, role: 'customer',
             });
             const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
@@ -1534,7 +1543,7 @@
         st.cpSelectedCustomerId = null;
         st.cpClientSearch = '';
         st.cpDraftTitle = ''; st.cpDraftAddr = ''; st.cpDraftScope = ''; st.cpDraftVal = '';
-        st.cpDraftCName = ''; st.cpDraftCEmail = ''; st.cpDraftCPhone = ''; st.cpDraftCCompany = ''; st.cpDraftCAddr = '';
+        st.cpDraftCName = ''; st.cpDraftCEmail = ''; st.cpDraftCPhone = ''; st.cpDraftCCompany = ''; st.cpDraftCAddr = ''; st.cpDraftCPwd = '';
         st.selectedProjectId = pid;
         S.toast(`Project ${pid} saved in Supabase!`);
         st.page = 'projectDetail';
