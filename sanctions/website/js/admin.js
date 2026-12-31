@@ -885,12 +885,20 @@
         </div>
         <div class="card">
           <h3 class="card-title" style="margin-bottom:8px;">Review Decision</h3>
-          <textarea id="subReviewNote" class="textarea-box" placeholder="Enter rejection reason or modification instructions (required for Reject / Request Modification)..." style="margin-bottom:10px;">${u.adminRemarks || ''}</textarea>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button type="button" id="subApproveBtn" class="btn-primary" style="flex:1;">Approve</button>
-            <button type="button" id="subRejectBtn" class="btn-outline btn-danger" style="flex:1;">Reject</button>
-            <button type="button" id="subModBtn" class="btn-outline" style="flex:1;border-color:#2563eb;color:#1d4ed8;">Request Modification</button>
-          </div>
+          ${u.status === 'Pending' ? `
+            <textarea id="subReviewNote" class="textarea-box" placeholder="Enter rejection reason or modification instructions (required for Reject / Request Modification)..." style="margin-bottom:10px;">${u.adminRemarks || ''}</textarea>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="subApproveBtn" class="btn-primary" style="flex:1;">Approve</button>
+              <button type="button" id="subRejectBtn" class="btn-outline btn-danger" style="flex:1;">Reject</button>
+              <button type="button" id="subModBtn" class="btn-outline" style="flex:1;border-color:#2563eb;color:#1d4ed8;">Request Modification</button>
+            </div>
+          ` : `
+            <div style="padding:12px;border-radius:10px;font-size:13px;font-weight:700;${u.status === 'Approved' ? 'background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;' : u.status === 'Rejected' ? 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;' : 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;'}">
+              ${u.status === 'Approved' ? '✓' : u.status === 'Rejected' ? '✕' : '↻'} Decision Already Recorded: <strong>${u.status}</strong>
+              ${u.reviewerName ? ` by ${u.reviewerName}` : ''}${u.reviewedAt ? ` at ${u.reviewedAt}` : ''}
+              ${u.adminRemarks ? `<div style="font-weight:500;margin-top:4px;">Remarks: ${u.adminRemarks}</div>` : ''}
+            </div>
+          `}
         </div>`;
     }
 
@@ -1176,11 +1184,13 @@
           feedback: note || 'Approved by Administrator',
         }).eq('id', u.id);
         if (error) throw error;
-        await window.sb.from('projects').update({
-          design_status: decision === 'Approved' ? 'Approved' : 'Revision Required',
-          approval_stage_index: decision === 'Approved' ? 4 : 3,
-          progress: decision === 'Approved' ? 80 : 60,
-        }).eq('id', u.projectId);
+        if (u.submissionType !== 'Stage Approval') {
+          await window.sb.from('projects').update({
+            design_status: decision === 'Approved' ? 'Approved' : 'Revision Required',
+            approval_stage_index: decision === 'Approved' ? 4 : 3,
+            progress: decision === 'Approved' ? 80 : 60,
+          }).eq('id', u.projectId);
+        }
         if (decision === 'Approved') {
           const pr = d.projects.find((p) => p.id === u.projectId);
           for (const cid of (pr?.customerIds || [])) {
