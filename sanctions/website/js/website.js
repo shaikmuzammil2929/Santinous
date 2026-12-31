@@ -921,6 +921,20 @@
             status: 'Paid',
           });
           if (error) throw error;
+          if (pFin.remaining - amt <= 0) {
+            await window.sb.from('projects').update({
+              status: 'Completed',
+              completed_at: new Date().toISOString(),
+              approval_stage_index: 5,
+              progress: 100,
+            }).eq('id', pr.id);
+            await window.sb.from('project_history').insert({
+              project_id: pr.id,
+              status: 'Finished (Completed)',
+              changed_by: st.currentUser?.name || 'Admin',
+              note: 'Remaining payment reached ₹0 — Finished marked Completed',
+            });
+          }
           if (custId) await S.notify('customer', custId, 'Payment Recorded', `${label} of ${S.inr(amt)} received for ${pr.title}.`);
           await S.logActivity(`Recorded ${label} (${S.inr(amt)})`, pr.id);
         } else if (m === 'addPayment' && role === 'admin') {

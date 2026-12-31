@@ -1173,9 +1173,9 @@
         label: p.customerApprovalStatus === 'Approved' ? 'Approved' : (p.customerApprovalStatus === 'Rejected' ? 'Rejected' : p.designStatus === 'Approved' ? 'Awaiting Customer' : p.customerApprovalStatus || 'Pending'), date: p.customerApprovalAt || '—',
       },
       {
-        title: 'Completed', role: 'Admin',
-        state: p.status === 'Completed' ? 'done' : 'pending',
-        label: p.status === 'Completed' ? 'Completed' : (pFin.isPaidFull ? 'Ready' : 'Payment Due'), date: p.completedAt || '—',
+        title: 'Finished', role: 'Admin',
+        state: (p.status === 'Completed' || pFin.isPaidFull) ? 'done' : 'pending',
+        label: (p.status === 'Completed' || pFin.isPaidFull) ? 'Completed' : 'Payment Due', date: p.completedAt || '—',
       },
     ];
 
@@ -1559,12 +1559,14 @@
         }
 
         const pid = `PRJ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+        const isPaidZero = adv >= val;
         const { error: pErr } = await window.sb.from('projects').insert({
           id: pid, title, address: addr, description: scope || title, scope,
-          project_type: 'Residential', value: val, advance_received: adv, status: 'Ongoing',
-          approval_stage_index: 1, progress: 17, site_visit_status: 'Pending',
+          project_type: 'Residential', value: val, advance_received: adv, status: isPaidZero ? 'Completed' : 'Ongoing',
+          approval_stage_index: isPaidZero ? 5 : 1, progress: isPaidZero ? 100 : 17, site_visit_status: 'Pending',
           docs_received_status: 'Pending', design_status: 'Pending', customer_approval_status: 'Pending',
           start_date: new Date().toISOString().slice(0, 10),
+          completed_at: isPaidZero ? new Date().toISOString() : null,
           created_by: st.userId,
         });
         if (pErr) throw pErr;

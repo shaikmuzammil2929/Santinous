@@ -20,7 +20,7 @@
     'Documents',
     'Site Designs',
     'Client Approval',
-    'Completed',
+    'Finished',
   ];
 
   const EMPLOYEE_ROLES = [

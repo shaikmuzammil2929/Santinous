@@ -155,7 +155,7 @@
               { idx: 2, label: 'Documents', val: hasDocs ? 'Received' : 'Pending', editable: false },
               { idx: 3, label: 'Site Designs', val: p.designStatus || 'Pending', editable: true },
               { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus || 'Pending', editable: false },
-              { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
+              { idx: 5, label: 'Finished', val: (p.status === 'Completed' || S.getProjectFinancials(p).isPaidFull) ? 'Completed' : 'Pending', editable: false },
             ];
             return `
               <div class="timeline">
