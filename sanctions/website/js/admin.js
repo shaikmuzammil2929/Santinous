@@ -563,7 +563,7 @@
                 <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
                   ${M.renderAutoPhoto({ id: c.id, title: `${c.name} ${c.company}`, section: 'Customers' }, c.photo, 'auto-thumb-sm')}
                   <div style="flex:1;min-width:0;">
-                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${c.name}</strong><span class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}">${c.status}</span></div>
+                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${c.name}</strong><button type="button" class="status-pill ${c.status === 'Active' ? 'st-green' : 'st-red'}" style="border:none;cursor:pointer;" title="Click to toggle Active / Inactive" data-toggle-cust-status="${c.id}">${c.status}</button></div>
                     <div style="font-size:11.5px;color:var(--text-500);">${c.customerCode || c.id}</div>
                   </div>
                 </div>
@@ -572,7 +572,8 @@
                   📚 Projects: ${relProjs.map((p) => p.title).join(', ') || 'None'}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View Customer / Credentials</button>
+                  <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View / Assign Projects</button>
+                  <button type="button" class="chip" data-cust-new-proj="${c.id}">${M.I('plus', 13)} New Project</button>
                 </div>
               </div>`;
           }).join('')}
@@ -602,7 +603,10 @@
       const paidTotal = d.payments.filter((x) => x.customerId === c.id && x.status === 'Paid').reduce((s, x) => s + Number(x.amount || 0), 0);
       const recip = st.waRecipientPhone || c.phone || '';
       return `
-        <div class="page-head"><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="customers">← Back</button><h1 class="page-title">Customer Details — ${c.name}</h1></div></div>
+        <div class="page-head">
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="chip" data-go="customers">← Back</button><h1 class="page-title">Customer Details — ${c.name}</h1></div>
+          <button type="button" class="btn-primary btn-sm" data-cust-new-proj="${c.id}">${M.I('plus', 14)} Create New Project</button>
+        </div>
         <div class="grid-2">
           <div class="card">
             <h3 class="card-title" style="margin-bottom:8px;">Profile & Sales Details</h3>
@@ -623,6 +627,18 @@
             <div style="font-size:12px;font-weight:700;margin-bottom:4px;">WhatsApp Recipient Mobile Number (Editable)</div>
             <div class="input-group"><input id="waRecipInp" value="${recip}" placeholder="Recipient mobile number" /></div>
             <button type="button" id="shareWaBtn" class="btn-primary" style="background:#16a34a;">${M.I('share', 15)} Share via WhatsApp</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px;">
+          <div class="card-title-row" style="margin-bottom:10px;">
+            <h3 class="card-title">Assign Projects to ${c.name} (${projs.length} assigned)</h3>
+            <button type="button" id="custAssignProjBtn" class="btn-primary btn-sm">${M.I('projects', 14)} Save Assigned Projects</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${d.projects.map((p) => {
+              const checked = (p.customerIds || []).includes(c.id);
+              return `<label class="chip" style="${checked ? 'border-color:var(--green-600);background:var(--green-50);' : ''}"><input type="checkbox" class="cust-assign-proj-chk" value="${p.id}" ${checked ? 'checked' : ''} /> ${p.title} (${p.id})</label>`;
+            }).join('') || '<span style="font-size:13px;color:var(--text-500);">No projects created yet. Click Create New Project above.</span>'}
           </div>
         </div>`;
     }
@@ -1359,6 +1375,49 @@
     };
 
     document.querySelectorAll('[data-open-cust-page]').forEach((el) => { el.onclick = () => { st.selectedCustomerId = el.dataset.openCustPage; st.waRecipientPhone = ''; st.page = 'customerDetail'; render(); }; });
+    document.querySelectorAll('[data-cust-new-proj]').forEach((el) => {
+      el.onclick = () => {
+        st.cpClientMode = 'existing';
+        st.cpSelectedCustomerId = el.dataset.custNewProj;
+        st.page = 'createProject';
+        render();
+      };
+    });
+    document.querySelectorAll('[data-toggle-cust-status]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const cust = d.users.find((u) => u.id === el.dataset.toggleCustStatus);
+        if (!cust) return;
+        const nextStatus = cust.status === 'Active' ? 'Inactive' : 'Active';
+        try {
+          const { error } = await window.sb.from('customers').update({ status: nextStatus }).eq('id', cust.id);
+          if (error) throw error;
+          if (cust.profileId) await window.sb.from('profiles').update({ status: nextStatus }).eq('id', cust.profileId);
+          await S.loadAllData(); S.toast(`${cust.name} is now ${nextStatus}`); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+    if (document.getElementById('custAssignProjBtn')) document.getElementById('custAssignProjBtn').onclick = async () => {
+      const custId = st.selectedCustomerId;
+      if (!custId) return;
+      const selectedProjIds = Array.from(document.querySelectorAll('.cust-assign-proj-chk:checked')).map((x) => x.value);
+      const btn = document.getElementById('custAssignProjBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        await window.sb.from('project_customers').delete().eq('customer_id', custId);
+        if (selectedProjIds.length) {
+          const { error } = await window.sb.from('project_customers').insert(selectedProjIds.map((pid) => ({ project_id: pid, customer_id: custId })));
+          if (error) throw error;
+        }
+        await S.notify('customer', custId, 'Projects Updated', `${selectedProjIds.length} project(s) assigned to your account.`);
+        await S.loadAllData();
+        S.toast('Assigned projects saved & synced to Customer Panel!');
+        render();
+      } catch (err) {
+        S.toast(`Error: ${err.message}`);
+        btn.disabled = false; btn.textContent = 'Save Assigned Projects';
+      }
+    };
     document.querySelectorAll('[data-open-emp-page]').forEach((el) => { el.onclick = () => { st.selectedEmployeeId = el.dataset.openEmpPage; st.waRecipientPhone = ''; st.page = 'employeeDetail'; render(); }; });
 
     if (document.getElementById('acSaveBtn')) document.getElementById('acSaveBtn').onclick = async () => {
