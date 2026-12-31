@@ -151,7 +151,7 @@
               { idx: 0, label: 'Deal Won', val: 'Completed', editable: false },
               { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
               { idx: 2, label: 'Documents', val: hasDocs ? 'Received' : 'Pending', editable: false },
-              { idx: 3, label: 'Design in Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending'), editable: true },
+              { idx: 3, label: 'Site Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending'), editable: true },
               { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending'), editable: false },
               { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
             ];

@@ -18,7 +18,7 @@
     'Deal Won',
     'Site Visit',
     'Documents',
-    'Design in Progress',
+    'Site Progress',
     'Client Approval',
     'Completed',
   ];

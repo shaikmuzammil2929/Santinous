@@ -1161,7 +1161,7 @@
       { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus === 'Completed' ? 'Completed' : 'Pending', date: p.siteVisitDate || '—' },
       { title: 'Documents', role: 'Customer', state: hasDocs ? 'done' : (p.siteVisitStatus === 'Completed' ? 'active' : 'pending'), label: hasDocs ? 'Received' : 'Pending', date: p.docsReceivedAt || '—' },
       {
-        title: 'Design in Progress', role: 'Employee & Admin',
+        title: 'Site Progress', role: 'Employee & Admin',
         state: p.designStatus === 'Approved' ? 'done' : p.designStatus === 'Revision Required' ? 'revision' : p.designStatus === 'Awaiting Approval' ? 'review' : p.designStatus === 'In Progress' ? 'active' : 'pending',
         label: p.designStatus || 'Pending', date: pSubs[0]?.date || '—',
       },
