@@ -919,8 +919,8 @@
           ${u.reviewerName ? `<p style="font-size:12.5px;color:var(--text-500);margin:4px 0;">Reviewed by <strong>${u.reviewerName}</strong> at ${u.reviewedAt}</p>` : ''}
         </div>
         <div class="grid-2">
-          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Documents (${pDocs.length})</h3><div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><button type="button" class="chip" data-dl-file="${doc.name}">Download</button></div>`).join('') || 'No documents.'}</div></div>
-          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Drawings (${pDrws.length})</h3><div class="list-stack">${pDrws.map((drw) => `<div class="list-row"><strong style="flex:1;">${drw.name} (${drw.drawingNumber || ''})</strong><button type="button" class="chip" data-dl-file="${drw.name}">Download</button></div>`).join('') || 'No drawings.'}</div></div>
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Documents (${pDocs.length})</h3><div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><button type="button" class="chip" data-dl-doc="${doc.id}">Download</button></div>`).join('') || 'No documents.'}</div></div>
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Drawings (${pDrws.length})</h3><div class="list-stack">${pDrws.map((drw) => `<div class="list-row"><strong style="flex:1;">${drw.name} ${drw.drawingNumber ? `(${drw.drawingNumber})` : ''}</strong><button type="button" class="btn-primary btn-sm" data-dl-doc="${drw.id}">${M.I('download', 13)} Download</button></div>`).join('') || 'No drawings.'}</div></div>
         </div>
         <div class="card">
           <h3 class="card-title" style="margin-bottom:8px;">Site Visit Details (${pVisits.length})</h3>
@@ -1210,6 +1210,30 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${custDocs.map((doc) => `<button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${(pSubs.length || siteDrawings.length) ? `
+        <div class="card" style="background:#eff6ff;border:1px solid #bfdbfe;margin-bottom:14px;">
+          <div class="card-title-row" style="margin-bottom:8px;">
+            <strong style="font-size:13.5px;color:#1d4ed8;">${M.I('drawings', 15)} Site Designs (${pSubs.length} submissions)</strong>
+            <span class="status-pill ${p.designStatus === 'Approved' ? 'st-green' : p.designStatus === 'Rejected' ? 'st-red' : 'st-blue'}">${p.designStatus || 'Pending'}</span>
+          </div>
+          ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}</div>` : ''}
+          <div class="list-stack">
+            ${pSubs.map((u) => {
+              const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
+              return `
+                <div class="list-row" style="background:#fff;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:180px;">
+                    <strong>Submission ${u.submissionNo || 1}: ${u.title}</strong>
+                    <div style="font-size:11.5px;color:var(--text-500);">By ${u.submittedBy} • ${u.date} ${u.time || ''} • ${u.remarks}</div>
+                  </div>
+                  <span class="status-pill ${pill}">${u.status}</span>
+                  <button type="button" class="btn-primary btn-sm" data-view-sub="${u.id}">View Submissions</button>
+                </div>`;
+            }).join('')}
           </div>
         </div>
       ` : ''}
