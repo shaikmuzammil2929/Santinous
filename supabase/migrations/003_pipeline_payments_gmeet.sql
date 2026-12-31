@@ -49,3 +49,21 @@ alter table public.google_integrations enable row level security;
 drop policy if exists "google_integrations_service_only" on public.google_integrations;
 create policy "google_integrations_service_only" on public.google_integrations
   for all to service_role using (true) with check (true);
+
+-- 6. Allow assigned employees to update stage status on their assigned projects
+drop policy if exists "projects_employee_update" on public.projects;
+create policy "projects_employee_update" on public.projects for update to authenticated
+  using (
+    exists (
+      select 1 from public.project_assignments pa
+      join public.employees e on e.id = pa.employee_id
+      where pa.project_id = projects.id and e.profile_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.project_assignments pa
+      join public.employees e on e.id = pa.employee_id
+      where pa.project_id = projects.id and e.profile_id = auth.uid()
+    )
+  );

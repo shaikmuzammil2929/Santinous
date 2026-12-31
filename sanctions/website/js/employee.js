@@ -157,7 +157,33 @@
               <div style="font-size:12px;color:var(--text-500);">Site Visit: <strong>${p.siteVisitStatus}</strong> • Docs: <strong>${p.docsReceivedStatus}</strong> • Design: <strong>${p.designStatus}</strong></div>
             </div>
           </div>
-          ${window.AdminPortal.renderTimeline(p.approvalStageIndex || 0, p.status === 'On Hold')}
+          ${(() => {
+            const empStages = [
+              { idx: 0, label: 'Deal Won', val: 'Completed' },
+              { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending' },
+              { idx: 2, label: 'Documents Received', val: p.docsReceivedStatus || 'Pending' },
+              { idx: 3, label: 'Design in Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending') },
+              { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending') },
+              { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending' },
+            ];
+            return `
+              <div class="timeline">
+                ${empStages.map((s) => {
+                  const cls = s.val === 'Completed' ? 'done' : s.val === 'In Progress' ? 'active' : 'pending';
+                  return `
+                    <div class="tl-item ${cls}">
+                      <div class="tl-line"></div>
+                      <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
+                      <div class="tl-body" style="align-items:center;">
+                        <span class="tl-title">${s.idx + 1}. ${s.label}</span>
+                        <select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
+                          ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                        </select>
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>`;
+          })()}
         </div>
 
         <div class="card">
@@ -382,6 +408,68 @@
   function bindEmployeeEvents(user, render) {
     const st = S.state;
     const d = st.data;
+    document.querySelectorAll('[data-emp-stage]').forEach((el) => {
+      el.onchange = async () => {
+        const idx = Number(el.dataset.empStage);
+        const projId = el.dataset.projId;
+        const val = el.value;
+        const p = d.projects.find((x) => x.id === projId);
+        if (!p) return;
+        const stageNames = ['Deal Won', 'Site Visit', 'Documents Received', 'Design in Progress', 'Client Approval', 'Completed'];
+        const stageName = stageNames[idx] || 'Stage';
+        const updates = {};
+        if (idx === 1) {
+          updates.site_visit_status = val;
+          if (val === 'Completed') { updates.site_visit_by = user.name; updates.site_visit_date = new Date().toISOString(); }
+        } else if (idx === 2) {
+          updates.docs_received_status = val;
+          if (val === 'Completed') updates.docs_received_at = new Date().toISOString();
+        } else if (idx === 3) {
+          updates.design_status = val === 'Completed' ? 'Approved' : val;
+        } else if (idx === 4) {
+          updates.customer_approval_status = val === 'Completed' ? 'Approved' : val;
+        } else if (idx === 5 && val === 'Completed') {
+          updates.status = 'Completed';
+          updates.completed_at = new Date().toISOString();
+        }
+        if (val === 'Completed') {
+          updates.approval_stage_index = Math.max(p.approvalStageIndex || 0, Math.min(5, idx + 1));
+          updates.progress = Math.max(p.progress || 0, Math.round(((idx + 1) / 6) * 100));
+        } else if (val === 'In Progress') {
+          updates.approval_stage_index = idx;
+        }
+        try {
+          if (Object.keys(updates).length) {
+            const { error } = await window.sb.from('projects').update(updates).eq('id', p.id);
+            if (error) throw error;
+          }
+          if (val === 'Completed' && (idx === 1 || idx === 2)) {
+            const nextNo = d.updateApprovals.filter((x) => x.projectId === p.id).length + 1;
+            const { error: subErr } = await window.sb.from('task_submissions').insert({
+              project_id: p.id,
+              submitter_id: user.id,
+              submitted_by_name: user.name,
+              submitter_role: user.role,
+              submission_type: 'Stage Approval',
+              submission_no: nextNo,
+              customer_visible: false,
+              title: `${stageName} Completed — Approval Needed`,
+              description: `${user.name} marked ${stageName} as Completed for ${p.title}.`,
+              attached_paths: [],
+              status: 'Pending',
+            });
+            if (subErr) throw subErr;
+            await S.notify('admin', null, `${stageName} Approval Needed`, `${user.name} marked ${stageName} Completed for ${p.title}.`);
+          }
+          await S.logActivity(`${stageName} updated to ${val} by ${user.name}`, p.id);
+          await S.loadAllData();
+          S.toast(`${stageName} updated to ${val}!`);
+          render();
+        } catch (err) {
+          S.toast(`Error: ${err.message}`);
+        }
+      };
+    });
     document.querySelectorAll('[data-emp-proj]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.empProj; st.page = 'projectDetail'; render(); }; });
     document.querySelectorAll('[data-emp-view-docs]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.empViewDocs; st.page = 'empProjectDocs'; render(); }; });
     if (document.getElementById('empDocSearchInp')) document.getElementById('empDocSearchInp').oninput = (e) => { st.docSearch = e.target.value; render(); };
