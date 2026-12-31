@@ -146,7 +146,9 @@
             </div>
           </div>
           ${(() => {
-            const hasDocs = p.docsReceivedStatus === 'Completed' || pDocs.length > 0;
+            const custDocs = pDocs.filter((doc) => doc.kind !== 'drawing');
+            const siteDrawings = pDocs.filter((doc) => doc.kind === 'drawing');
+            const hasDocs = p.docsReceivedStatus === 'Completed' || custDocs.length > 0;
             const empStages = [
               { idx: 0, label: 'Deal Won', val: 'Completed', editable: false },
               { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
@@ -172,7 +174,8 @@
                           : s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                         </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}
-                        ${s.idx === 2 && pDocs.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${pDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:var(--green-50);" data-dl-ed="${doc.id}">${M.I('download', 12)} Download ${doc.name}</button>`).join('')}</div>` : ''}
+                        ${s.idx === 2 && custDocs.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${custDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:var(--green-50);" data-dl-ed="${doc.id}">${M.I('download', 12)} Download ${doc.name}</button>`).join('')}</div>` : ''}
+                        ${s.idx === 3 && siteDrawings.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#eff6ff;" data-dl-ed="${doc.id}">${M.I('drawings', 12)} ${doc.name}</button>`).join('')}</div>` : ''}
                       </div>
                     </div>`;
                 }).join('')}

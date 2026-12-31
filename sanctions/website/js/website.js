@@ -928,13 +928,12 @@
             });
           }
           const nextNo = d.updateApprovals.filter((x) => x.projectId === pr.id).length + 1;
-          const { error } = await window.sb.from('task_submissions').insert({
+          const subPayload = {
             project_id: pr.id, submitter_id: user.id, submitted_by_name: user.name, submitter_role: user.role,
             submission_type: document.getElementById('suType').value, submission_no: nextNo,
             customer_visible: false, title, description: document.getElementById('suRem').value.trim(),
             attached_paths: paths, status: 'Pending',
-          });
-          if (error) throw error;
+          };
           const designUpd = { design_status: 'Awaiting Approval', approval_stage_index: 3, progress: Math.max(pr.progress || 0, 65) };
           const { data: s1 } = await window.sb.auth.getSession();
           const t1 = s1?.session?.access_token;
@@ -942,12 +941,21 @@
           if (t1) {
             const r1 = await fetch('/api/update-stage', {
               method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t1}` },
-              body: JSON.stringify({ projectId: pr.id, updates: designUpd, historyNote: { status: 'Site Designs: Awaiting Approval', note: `${user.name} submitted ${title}` } }),
+              body: JSON.stringify({
+                projectId: pr.id, updates: designUpd, submission: subPayload,
+                historyNote: { status: 'Site Designs: Awaiting Approval', note: `${user.name} submitted ${title}` },
+                notifyAdminTitle: `Submission ${nextNo} Awaiting Approval`,
+                notifyAdminMsg: `${user.name} submitted "${title}" for ${pr.title}.`,
+              }),
             }).catch(() => null);
             if (r1 && r1.ok) synced1 = true;
           }
-          if (!synced1) await window.sb.from('projects').update(designUpd).eq('id', pr.id);
-          await S.notify('admin', null, `Submission ${nextNo} Awaiting Approval`, `${user.name} submitted "${title}" for ${pr.title}.`);
+          if (!synced1) {
+            const { error } = await window.sb.from('task_submissions').insert(subPayload);
+            if (error) throw error;
+            await window.sb.from('projects').update(designUpd).eq('id', pr.id);
+            await S.notify('admin', null, `Submission ${nextNo} Awaiting Approval`, `${user.name} submitted "${title}" for ${pr.title}.`);
+          }
         } else if (typeof m === 'object' && m.type === 'resubmitUpdate') {
           const orig = d.updateApprovals.find((x) => x.id === m.updateId);
           const pr = d.projects.find((p) => p.id === orig?.projectId) || d.projects[0];
@@ -964,14 +972,13 @@
           }
           const nextNo = d.updateApprovals.filter((x) => x.projectId === pr.id).length + 1;
           const baseTitle = (orig?.title || 'Drawing').replace(/\s*\(Submission \d+ Revised\)$/i, '');
-          const { error } = await window.sb.from('task_submissions').insert({
+          const revSubPayload = {
             project_id: pr.id, submitter_id: user.id, submitted_by_name: user.name, submitter_role: user.role,
             submission_type: orig?.submissionType || 'Drawing', submission_no: nextNo,
             customer_visible: false, title: `${baseTitle} (Submission ${orig?.submissionNo || 1} Revised)`,
             description: document.getElementById('rsRem').value.trim(),
             attached_paths: paths, status: 'Pending',
-          });
-          if (error) throw error;
+          };
           const revUpd = { design_status: 'Awaiting Approval', approval_stage_index: 3 };
           const { data: s2 } = await window.sb.auth.getSession();
           const t2 = s2?.session?.access_token;
@@ -979,12 +986,21 @@
           if (t2) {
             const r2 = await fetch('/api/update-stage', {
               method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t2}` },
-              body: JSON.stringify({ projectId: pr.id, updates: revUpd, historyNote: { status: 'Site Designs: Revised Submission', note: `${user.name} uploaded revised submission ${nextNo}` } }),
+              body: JSON.stringify({
+                projectId: pr.id, updates: revUpd, submission: revSubPayload,
+                historyNote: { status: 'Site Designs: Revised Submission', note: `${user.name} uploaded revised submission ${nextNo}` },
+                notifyAdminTitle: `Submission ${orig?.submissionNo || 1} Revised`,
+                notifyAdminMsg: `${user.name} uploaded revised drawing for ${pr.title}.`,
+              }),
             }).catch(() => null);
             if (r2 && r2.ok) synced2 = true;
           }
-          if (!synced2) await window.sb.from('projects').update(revUpd).eq('id', pr.id);
-          await S.notify('admin', null, `Submission ${orig?.submissionNo || 1} Revised`, `${user.name} uploaded revised drawing for ${pr.title}.`);
+          if (!synced2) {
+            const { error } = await window.sb.from('task_submissions').insert(revSubPayload);
+            if (error) throw error;
+            await window.sb.from('projects').update(revUpd).eq('id', pr.id);
+            await S.notify('admin', null, `Submission ${orig?.submissionNo || 1} Revised`, `${user.name} uploaded revised drawing for ${pr.title}.`);
+          }
         } else if (m === 'raiseQuery') {
           const title = document.getElementById('rqTitle').value.trim(); if (!title) throw new Error('Enter query title');
           const { error } = await window.sb.from('communications').insert({

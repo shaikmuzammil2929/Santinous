@@ -81,7 +81,8 @@ module.exports = async function handler(req, res) {
   }
 
   if (submission) {
-    await adminClient.from('task_submissions').insert(submission).catch(() => {});
+    const { error: subErr } = await adminClient.from('task_submissions').insert(submission);
+    if (subErr) return res.status(500).json({ error: `Submission insert failed: ${subErr.message}` });
   }
 
   if (notifyAdminTitle) {

@@ -1155,7 +1155,9 @@
     const pFin = S.getProjectFinancials(p);
     const isOnHold = p.status === 'On Hold';
 
-    const hasDocs = p.docsReceivedStatus === 'Completed' || pDocs.length > 0;
+    const custDocs = pDocs.filter((doc) => doc.kind !== 'drawing');
+    const siteDrawings = pDocs.filter((doc) => doc.kind === 'drawing');
+    const hasDocs = p.docsReceivedStatus === 'Completed' || custDocs.length > 0;
     const stageStates = [
       { title: 'Deal Won', role: 'Admin / System', state: 'done', label: 'Completed', date: p.createdDate },
       { title: 'Site Visit', role: 'Employee', state: p.siteVisitStatus === 'Completed' ? 'done' : 'pending', label: p.siteVisitStatus === 'Completed' ? 'Completed' : 'Pending', date: p.siteVisitDate || '—' },
@@ -1200,14 +1202,14 @@
             </div>
           </div>`).join('')}
       </div>
-      ${pDocs.length ? `
+      ${custDocs.length ? `
         <div class="card" style="background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:14px;">
           <div class="card-title-row" style="margin-bottom:8px;">
-            <strong style="font-size:13.5px;color:#15803d;">${M.I('documents', 15)} Documents Received (${pDocs.length})</strong>
+            <strong style="font-size:13.5px;color:#15803d;">${M.I('documents', 15)} Documents Received (${custDocs.length})</strong>
             <span class="status-pill st-green">Received</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${pDocs.map((doc) => `<button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}
+            ${custDocs.map((doc) => `<button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}
           </div>
         </div>
       ` : ''}
@@ -1243,8 +1245,9 @@
 
       <div class="card">
         <div class="card-title-row" style="margin-bottom:8px;">
-          <h3 class="card-title">Drawing Submissions & Approvals (${pSubs.length})</h3>
+          <h3 class="card-title">Site Designs — Drawing Submissions & Approvals (${pSubs.length})</h3>
         </div>
+        ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#eff6ff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}</div>` : ''}
         <div class="list-stack">
           ${pSubs.map((u) => {
             const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
