@@ -1266,15 +1266,17 @@
           if (existingCust) {
             customerId = existingCust.id;
           } else {
+            const otherUser = d.users.find((u) => u.email.toLowerCase() === cEmail.toLowerCase());
+            if (otherUser) throw new Error(`Email ${cEmail} is already registered as ${otherUser.role}. Use a different client email.`);
             const authRes = await S.callAdminUserApi({
               action: 'create', email: cEmail, password: S.generatePassword(12),
               name: cName, phone: cPhone, role: 'customer',
             });
             const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
-            const { data: newCust, error: cErr } = await window.sb.from('customers').insert({
+            const { data: newCust, error: cErr } = await window.sb.from('customers').upsert({
               profile_id: authRes.userId, customer_code: custCode, name: cName,
               company: cCompany || cName, email: cEmail, phone: cPhone, address: cAddr || addr, details: '',
-            }).select().single();
+            }, { onConflict: 'profile_id' }).select().single();
             if (cErr) throw cErr;
             customerId = newCust.id;
           }
@@ -1364,6 +1366,17 @@
       const phone = document.getElementById('acPhone').value.trim();
       const email = document.getElementById('acEmail').value.trim();
       if (!name || !phone || !email) return S.toast('Enter customer name, email and mobile number');
+      if (!S.validateEmail(email)) return S.toast('Please enter a valid Customer Email Address');
+      if (!S.validateMobile(phone)) return S.toast('Please enter a valid 10-15 digit Mobile Number');
+      const existing = d.users.find((u) => u.email.toLowerCase() === email.toLowerCase() || (u.role === 'customer' && u.phone === phone));
+      if (existing) {
+        if (existing.role === 'customer') {
+          S.toast('Customer already exists! Opening existing profile.');
+          st.selectedCustomerId = existing.id; st.page = 'customerDetail'; render();
+          return;
+        }
+        return S.toast(`Email ${email} is already registered as ${existing.role}. Use a different email.`);
+      }
       const btn = document.getElementById('acSaveBtn');
       btn.disabled = true; btn.textContent = 'Creating Customer...';
       try {
@@ -1371,11 +1384,11 @@
           action: 'create', email, password: S.generatePassword(12), name, phone, role: 'customer',
         });
         const custCode = `CUST-${101 + d.users.filter((u) => u.role === 'customer').length}`;
-        const { data: newCust, error } = await window.sb.from('customers').insert({
+        const { data: newCust, error } = await window.sb.from('customers').upsert({
           profile_id: authRes.userId, customer_code: custCode, name,
           company: document.getElementById('acCompany').value.trim() || name,
           email, phone, address: document.getElementById('acAddr').value.trim(),
-        }).select().single();
+        }, { onConflict: 'profile_id' }).select().single();
         if (error) throw error;
         await S.loadAllData();
         st.selectedCustomerId = newCust.id;
@@ -1402,6 +1415,8 @@
       }
       if (!S.validateEmail(email)) return S.toast('Please enter a valid Employee Email Address');
       if (!S.validateMobile(phone)) return S.toast('Please enter a valid 10-15 digit Mobile Number');
+      const existingEmp = d.users.find((u) => u.email.toLowerCase() === email.toLowerCase());
+      if (existingEmp) return S.toast(`Email ${email} is already registered (${existingEmp.role}). Use a different email.`);
       const workMode = document.getElementById('aeMode').value;
       const btn = document.getElementById('aeSaveBtn');
       btn.disabled = true; btn.textContent = 'Creating Employee...';
