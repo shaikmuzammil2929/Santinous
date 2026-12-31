@@ -1196,10 +1196,12 @@
         ${stageStates.map((s, idx) => `
           <div class="step-node ${s.state}">
             <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
-            <div class="step-meta">
+            <div class="step-meta" style="flex:1;min-width:0;">
               <span class="step-title">${s.title}</span>
               <span class="step-sub">${s.role} • <strong>${s.label}</strong></span>
             </div>
+            ${idx === 2 && custDocs.length ? `<button type="button" class="chip" data-prev-file="${custDocs[0].id}" style="border-color:var(--green-600);color:var(--green-700);background:#fff;flex-shrink:0;">${M.I('documents', 13)} View Documents</button>` : ''}
+            ${idx === 3 && siteDrawings.length ? `<button type="button" class="chip" data-prev-file="${siteDrawings[0].id}" style="border-color:var(--green-600);color:var(--green-700);background:#fff;flex-shrink:0;">${M.I('eye', 13)} View Drawings</button>` : (idx === 3 && pSubs.length ? `<button type="button" class="chip" data-view-sub="${pSubs[0].id}" style="border-color:var(--green-600);color:var(--green-700);background:#fff;flex-shrink:0;">${M.I('eye', 13)} View Drawings</button>` : '')}
           </div>`).join('')}
       </div>
       ${p.customerApprovalStatus === 'Rejected' && p.customerApprovalFeedback ? `
@@ -1209,13 +1211,13 @@
         </div>
       ` : ''}
       ${custDocs.length ? `
-        <div class="card" style="background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:14px;">
+        <div class="card" id="admDocsRecCard" style="background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:14px;">
           <div class="card-title-row" style="margin-bottom:8px;">
             <strong style="font-size:13.5px;color:#15803d;">${M.I('documents', 15)} Documents Received (${custDocs.length})</strong>
             <span class="status-pill st-green">Received</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${custDocs.map((doc) => `<button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}
+            ${custDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:#fff;" data-prev-file="${doc.id}">${M.I('eye', 13)} View ${doc.name}</button><button type="button" class="btn-primary btn-sm" data-dl-doc="${doc.id}">${M.I('download', 13)} Download</button>`).join('')}
           </div>
         </div>
       ` : ''}
