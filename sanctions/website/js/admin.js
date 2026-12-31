@@ -164,7 +164,11 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-primary btn-sm" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button>
+          ${user.role === 'admin' ? `
+            <button type="button" class="btn-primary btn-sm" data-open-modal="admUploadDoc">${M.I('upload', 14)} Upload Document</button>
+            <button type="button" class="btn-primary btn-sm" data-open-modal="admUploadDrw">${M.I('drawings', 14)} Upload Drawing</button>
+          ` : ''}
+          <button type="button" class="chip" id="dlCompleteZipBtn">${M.I('download', 14)} Download All</button>
         </div>
       </div>
 
@@ -172,14 +176,16 @@
         <h3 class="card-title" style="margin-bottom:10px;">1. Documents (${docs.length})</h3>
         <div class="list-stack">
           ${docs.map((doc) => `
-            <div class="list-row">
+            <div class="list-row" style="flex-wrap:wrap;">
               <div class="row-icon">${M.I('documents', 16)}</div>
-              <div style="flex:1;min-width:0;">
+              <div style="flex:1;min-width:180px;">
                 <strong>${doc.name}</strong>
                 <div style="font-size:11.5px;color:var(--text-500);">${doc.type} • By ${doc.uploadedBy} • ${doc.uploadDate} ${doc.uploadTime || ''}<br>${doc.description || ''}</div>
               </div>
+              ${user.role === 'admin' ? `<button type="button" class="chip" data-toggle-doc-vis="${doc.id}" title="Toggle Customer Visibility">${doc.customerVisible ? '👁️ Visible' : '🙈 Hidden'}</button>` : ''}
               <button type="button" class="chip" data-prev-file="${doc.id}">${M.I('eye', 13)} View</button>
-              <button type="button" class="chip" data-dl-file="${doc.name}">${M.I('download', 13)} Download</button>
+              <button type="button" class="chip" data-dl-file="${doc.id}">${M.I('download', 13)} Download</button>
+              ${user.role === 'admin' ? `<button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-doc="${doc.id}">${M.I('trash', 13)}</button>` : ''}
             </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No documents uploaded for this project.</div>'}
         </div>
       </div>
@@ -188,14 +194,16 @@
         <h3 class="card-title" style="margin-bottom:10px;">2. Drawings (${drws.length})</h3>
         <div class="list-stack">
           ${drws.map((drw) => `
-            <div class="list-row">
+            <div class="list-row" style="flex-wrap:wrap;">
               <div class="row-icon">${M.I('drawings', 16)}</div>
-              <div style="flex:1;min-width:0;">
+              <div style="flex:1;min-width:180px;">
                 <strong>${drw.name}</strong> <span class="status-pill st-blue">${drw.drawingNumber || 'DRW'} • ${drw.revision || 'Rev 1'}</span>
                 <div style="font-size:11.5px;color:var(--text-500);">${drw.type} • By ${drw.uploadedBy} • ${drw.uploadDate} ${drw.uploadTime || ''}<br>${drw.description || ''}</div>
               </div>
+              ${user.role === 'admin' ? `<button type="button" class="chip" data-toggle-doc-vis="${drw.id}" title="Toggle Customer Visibility">${drw.customerVisible ? '👁️ Visible' : '🙈 Hidden'}</button>` : ''}
               <button type="button" class="chip" data-prev-file="${drw.id}">${M.I('eye', 13)} View</button>
-              <button type="button" class="chip" data-dl-file="${drw.name}">${M.I('download', 13)} Download</button>
+              <button type="button" class="chip" data-dl-file="${drw.id}">${M.I('download', 13)} Download</button>
+              ${user.role === 'admin' ? `<button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-doc="${drw.id}">${M.I('trash', 13)}</button>` : ''}
             </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No drawings uploaded for this project.</div>'}
         </div>
       </div>
@@ -1600,7 +1608,42 @@
     if (document.getElementById('dlAllDocsBtn')) document.getElementById('dlAllDocsBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'docs', d.users.find((u) => u.id === st.userId));
     if (document.getElementById('dlAllDrwsBtn')) document.getElementById('dlAllDrwsBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'drws', d.users.find((u) => u.id === st.userId));
     if (document.getElementById('dlCompleteZipBtn')) document.getElementById('dlCompleteZipBtn').onclick = () => downloadProjectZip(st.selectedProjectId, 'all', d.users.find((u) => u.id === st.userId));
-    document.querySelectorAll('[data-prev-file]').forEach((el) => { el.onclick = () => { st.modal = { type: 'previewDoc', docId: el.dataset.prevFile }; render(); }; });
+    document.querySelectorAll('[data-prev-file]').forEach((el) => {
+      el.onclick = async () => {
+        const doc = d.documents.find((x) => x.id === el.dataset.prevFile);
+        let signedUrl = '';
+        if (doc?.storagePath) {
+          const { data } = await window.sb.storage.from('sanctions-files').createSignedUrl(doc.storagePath, 180).catch(() => ({ data: null }));
+          signedUrl = data?.signedUrl || '';
+        }
+        st.modal = { type: 'previewDoc', docId: el.dataset.prevFile, signedUrl };
+        render();
+      };
+    });
+    document.querySelectorAll('[data-toggle-doc-vis]').forEach((el) => {
+      el.onclick = async () => {
+        const doc = d.documents.find((x) => x.id === el.dataset.toggleDocVis);
+        if (!doc) return;
+        try {
+          const nextVis = !doc.customerVisible;
+          const { error } = await window.sb.from('documents').update({ customer_visible: nextVis }).eq('id', doc.id);
+          if (error) throw error;
+          await S.loadAllData(); S.toast(nextVis ? 'Visible to Customer' : 'Hidden from Customer'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
+    document.querySelectorAll('[data-del-doc]').forEach((el) => {
+      el.onclick = async () => {
+        const doc = d.documents.find((x) => x.id === el.dataset.delDoc);
+        if (!doc || !window.confirm(`Delete "${doc.name}" permanently?`)) return;
+        try {
+          if (doc.storagePath) await window.sb.storage.from('sanctions-files').remove([doc.storagePath]).catch(() => {});
+          const { error } = await window.sb.from('documents').delete().eq('id', doc.id);
+          if (error) throw error;
+          await S.loadAllData(); S.toast('File deleted'); render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
     document.querySelectorAll('[data-dl-file]').forEach((el) => {
       el.onclick = async () => {
         const doc = d.documents.find((x) => x.id === el.dataset.dlFile || x.name === el.dataset.dlFile);

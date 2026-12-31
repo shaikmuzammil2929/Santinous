@@ -254,17 +254,22 @@
 
     if (typeof m === 'object' && m.type === 'previewDoc') {
       const doc = d.documents.find((x) => x.id === m.docId); if (!doc) return '';
+      const ext = (doc.name.split('.').pop() || '').toLowerCase();
+      const isImg = ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
+      const isPdf = ext === 'pdf';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Preview: ${doc.name}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
-          <p style="font-size:13px;color:var(--text-500);">Type: ${doc.type} • Version: ${doc.version} • Uploaded By: ${doc.uploadedBy} (${doc.uploadDate})</p>
-          <img src="${M.generateRelatedSectionPhoto({ id: doc.id, title: doc.name, category: doc.type, section: 'Documents & Drawings' })}" alt="${doc.name}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:12px;" />
-          <button type="button" class="btn-primary" onclick="window.SanctionsStore.downloadTextFile('${doc.name}', 'Sanctions File: ${doc.name}')">${M.I('download', 15)} Download</button>
+          <p style="font-size:12.5px;color:var(--text-500);margin-bottom:10px;">${doc.kind.toUpperCase()} • ${doc.type} • ${doc.drawingNumber ? `${doc.drawingNumber} • ` : ''}${doc.revision || doc.version} • By ${doc.uploadedBy} (${doc.uploadDate})</p>
+          ${m.signedUrl && isImg ? `<img src="${m.signedUrl}" alt="${doc.name}" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin-bottom:12px;background:#f8fafc;" />`
+            : m.signedUrl && isPdf ? `<iframe src="${m.signedUrl}" style="width:100%;height:360px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;"></iframe>`
+            : `<div style="padding:18px;text-align:center;background:#f8fafc;border-radius:10px;margin-bottom:12px;font-size:13px;color:var(--text-500);">Preview not available for .${ext} files — click Download below to open.</div>`}
+          <button type="button" class="btn-primary" onclick="window.SanctionsStore.downloadStorageFile('${doc.storagePath || ''}', '${doc.name}')">${M.I('download', 15)} Download Original File</button>
         </div></div>`;
     }
 
-    if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
-      const isDrw = m === 'empUploadDrw';
+    if (m === 'admUploadDoc' || m === 'admUploadDrw' || m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
+      const isDrw = m === 'admUploadDrw' || m === 'empUploadDrw';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Upload ${isDrw ? 'Drawing(s)' : 'Document(s)'}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
@@ -812,7 +817,7 @@
             transaction_ref: document.getElementById('pmRef').value,
           });
           if (error) throw error;
-        } else if (m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
+        } else if (m === 'admUploadDoc' || m === 'admUploadDrw' || m === 'empUploadDoc' || m === 'empUploadDrw' || m === 'custUploadDoc') {
           const files = Array.from(document.getElementById('udFileInp')?.files || []);
           if (!files.length) throw new Error('Please select at least one file to upload.');
           const pr = d.projects.find((p) => p.id === st.selectedProjectId) || d.projects[0];
@@ -821,7 +826,7 @@
             const storagePath = await S.uploadFileToStorage(file, pr.id);
             const docName = files.length === 1 && document.getElementById('udName').value.trim() ? document.getElementById('udName').value.trim() : file.name;
             const { error } = await window.sb.from('documents').insert({
-              project_id: pr.id, name: docName, kind: m === 'empUploadDrw' ? 'drawing' : 'document',
+              project_id: pr.id, name: docName, kind: (m === 'admUploadDrw' || m === 'empUploadDrw') ? 'drawing' : 'document',
               category: document.getElementById('udType').value,
               drawing_number: document.getElementById('udDrwNo')?.value || null,
               revision: document.getElementById('udVer')?.value || 'Rev 1',
