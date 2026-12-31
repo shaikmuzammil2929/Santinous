@@ -435,7 +435,7 @@
               <div class="role-tabs-grid">
                 ${roles.map((r) => `<button type="button" class="role-tab-card ${st.loginRole === r.role ? 'active' : ''}" data-pick-role="${r.role}">${ROLE_SVG[r.role]}<span>${r.label}</span></button>`).join('')}
               </div>
-              <div class="input-group"><span>✉️</span><input id="lId" type="email" value="${escAttr(st.loginEmail)}" placeholder="Registered Email Address" autocomplete="email" /></div>
+              <div class="input-group"><span>✉️</span><input id="lId" type="text" value="${escAttr(st.loginEmail)}" placeholder="Email Address or Mobile Number" autocomplete="username" /></div>
               <div class="input-group"><span>🔒</span><input id="lPwd" type="${st.showPwd ? 'text' : 'password'}" value="${escAttr(st.loginPwd)}" placeholder="Password" autocomplete="current-password" /><button type="button" id="eyeBtn" class="eye-btn" aria-label="Toggle password visibility">${st.showPwd ? '🙈' : '👁️'}</button></div>
               ${st.loginError ? `<div class="error-banner">${st.loginError}</div>` : ''}
               ${st.loginInfo ? `<div style="width:100%;background:#dcfce7;color:#166534;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;margin-bottom:10px;">${st.loginInfo}</div>` : ''}
@@ -516,16 +516,27 @@
         render();
       };
       const doSubmitLogin = async () => {
-        const email = (lIdEl?.value || st.loginEmail || '').trim();
+        const identifier = (lIdEl?.value || st.loginEmail || '').trim();
         const password = lPwdEl?.value || st.loginPwd || '';
-        st.loginEmail = email;
+        st.loginEmail = identifier;
         st.loginPwd = password;
         st.loginError = null;
         st.loginInfo = null;
-        if (!email || !password) { st.loginError = 'Enter email and password.'; render(); return; }
+        if (!identifier || !password) { st.loginError = 'Enter email or mobile number and password.'; render(); return; }
         if (!window.sb) { st.loginError = 'Supabase client failed to initialize. Please refresh.'; render(); return; }
         loginBtnEl.disabled = true; loginBtnEl.textContent = 'Signing in...';
         try {
+          let email = identifier;
+          if (!identifier.includes('@')) {
+            const resp = await fetch('/api/resolve-login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ identifier, role: st.loginRole }),
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (!resp.ok || !json.email) throw new Error(json.error || 'No account found with that mobile number.');
+            email = json.email;
+          }
           const { data: authData, error: authErr } = await window.sb.auth.signInWithPassword({ email, password });
           if (authErr) throw authErr;
           const uid = authData?.user?.id;
