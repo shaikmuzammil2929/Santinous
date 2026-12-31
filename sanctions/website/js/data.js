@@ -538,9 +538,9 @@
       this.state.lastSetPasswords = this.state.lastSetPasswords || {};
       this.state.lastSetPasswords[uid] = pw;
       try {
-        const map = JSON.parse(sessionStorage.getItem('sanctions_session_pwds') || '{}');
+        const map = JSON.parse(localStorage.getItem('sanctions_admin_pwds') || '{}');
         map[uid] = pw;
-        sessionStorage.setItem('sanctions_session_pwds', JSON.stringify(map));
+        localStorage.setItem('sanctions_admin_pwds', JSON.stringify(map));
       } catch {}
     },
 
@@ -548,7 +548,7 @@
       if (!uid) return '';
       if (this.state.lastSetPasswords?.[uid]) return this.state.lastSetPasswords[uid];
       try {
-        const map = JSON.parse(sessionStorage.getItem('sanctions_session_pwds') || '{}');
+        const map = JSON.parse(localStorage.getItem('sanctions_admin_pwds') || '{}');
         return map[uid] || '';
       } catch {
         return '';
