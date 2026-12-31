@@ -94,25 +94,6 @@
             <p style="font-size:13px;margin:4px 0;">Work Mode: <strong>${empWorkMode}</strong></p>
             <p style="font-size:13px;margin:4px 0;">Total Present Days: <strong>${myAttList.filter((a) => a.status === 'Present').length}</strong></p>
           </div>
-        </div>
-
-        <div class="card">
-          <h3 class="card-title" style="margin-bottom:10px;">Submit Expense Request</h3>
-          <div class="form-grid-2">
-            <div class="input-group"><select id="expProj">${myProjects.map((p) => `<option value="${p.id}">${p.title}</option>`).join('') || '<option value="">No assigned projects</option>'}</select></div>
-            <div class="input-group"><input id="expTitle" placeholder="Expense Title *" /></div>
-            <div class="input-group"><select id="expCat"><option>Site Expense</option><option>Travel</option><option>Approval Fee</option><option>Material / Printing</option></select></div>
-            <div class="input-group"><input id="expAmt" type="number" placeholder="Amount (INR) *" /></div>
-          </div>
-          <textarea id="expDesc" class="textarea-box" placeholder="Expense details / notes..." style="margin-bottom:10px;"></textarea>
-          <button type="button" id="empExpSubmitBtn" class="btn-primary btn-sm">Submit Expense Request</button>
-          ${myExpenses.length ? `
-            <div class="list-stack" style="margin-top:12px;">
-              ${myExpenses.map((ex) => {
-                const pill = ex.status === 'Approved' ? 'st-green' : ex.status === 'Rejected' ? 'st-red' : 'st-amber';
-                return `<div class="list-row"><div style="flex:1;"><strong>${ex.title}</strong> — <span style="color:var(--green-700);font-weight:700;">${S.inr(ex.amount)}</span><div style="font-size:11.5px;color:var(--text-500);">${ex.category} • ${ex.date} ${ex.feedback ? `• Admin: ${ex.feedback}` : ''}</div></div><span class="status-pill ${pill}">${ex.status}</span></div>`;
-              }).join('')}
-            </div>` : ''}
         </div>`;
     }
 
