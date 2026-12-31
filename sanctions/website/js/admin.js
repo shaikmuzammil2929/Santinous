@@ -247,11 +247,42 @@
     const upcomingMtgs = d.meetings.filter((m) => m.status === 'Upcoming');
 
     if (st.page === 'dashboard') {
+      const range = st.dashRange || 'All';
+      const now = new Date();
+      const todayIso = now.toISOString().slice(0, 10);
+      const inRange = (dateStr) => {
+        if (!dateStr || range === 'All') return true;
+        if (range === 'Today') return dateStr.slice(0, 10) === todayIso;
+        const dt = new Date(dateStr);
+        if (Number.isNaN(dt.getTime())) return true;
+        const diffDays = (now - dt) / (1000 * 60 * 60 * 24);
+        if (range === 'Week') return diffDays >= -1 && diffDays <= 7;
+        if (range === 'Month') return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+        if (range === 'Year') return dt.getFullYear() === now.getFullYear();
+        return true;
+      };
+      const rProjs = d.projects.filter((p) => inRange(p.createdDate || p.startDate));
+      const rPays = d.payments.filter((p) => p.status === 'Paid' && inRange(p.date));
+      const rTotalVal = rProjs.reduce((s, p) => s + Number(p.value || 0), 0);
+      const rRecVal = rPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+      const rPendVal = Math.max(0, rTotalVal - rRecVal);
       return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <div class="input-group" style="width:auto;margin:0;padding:6px 12px;height:38px;">
+            ${M.I('schedule', 15)}
+            <select id="dashRangeSelect" style="font-weight:700;font-size:13px;">
+              ${[['All', 'All Time'], ['Today', 'Today'], ['Week', 'This Week'], ['Month', 'This Month'], ['Year', 'This Year']].map(([v, lbl]) => `<option value="${v}" ${range === v ? 'selected' : ''}>${lbl}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:12px;padding:4px;">
+            ${[['All', 'All'], ['Today', 'Today'], ['Week', 'Week'], ['Month', 'Month'], ['Year', 'Year']].map(([v, lbl]) => `<button type="button" class="chip ${range === v ? 'active' : ''}" style="padding:5px 12px;border-radius:8px;border:none;" data-dash-range="${v}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+
         <div class="kpi-grid-3" style="margin-bottom:16px;">
-          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;border-bottom:3px solid #16a34a;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dcfce7;color:#15803d;">${M.I('projects', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.totalValue)}</div></div>
-          <div class="kpi-card-col" style="background:#eff6ff;border:1px solid #bfdbfe;border-bottom:3px solid #2563eb;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Received</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.received)}</div></div>
-          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;border-bottom:3px solid #d97706;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#ffedd5;color:#c2410c;">${M.I('attendance', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Pending</div><div class="kpi-val-num" style="color:#c2410c;">${S.inr(fin.pending)}</div></div>
+          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;border-bottom:3px solid #16a34a;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dcfce7;color:#15803d;">${M.I('projects', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(rTotalVal)}</div></div>
+          <div class="kpi-card-col" style="background:#eff6ff;border:1px solid #bfdbfe;border-bottom:3px solid #2563eb;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Received</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(rRecVal)}</div></div>
+          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;border-bottom:3px solid #d97706;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#ffedd5;color:#c2410c;">${M.I('attendance', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Pending</div><div class="kpi-val-num" style="color:#c2410c;">${S.inr(rPendVal)}</div></div>
         </div>
 
         <div class="card">
@@ -1254,6 +1285,8 @@
   function bindAdminEvents(render) {
     const st = S.state;
     const d = st.data;
+    if (document.getElementById('dashRangeSelect')) document.getElementById('dashRangeSelect').onchange = (e) => { st.dashRange = e.target.value; render(); };
+    document.querySelectorAll('[data-dash-range]').forEach((el) => { el.onclick = () => { st.dashRange = el.dataset.dashRange; render(); }; });
     document.querySelectorAll('[data-open-project]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.openProject; st.page = 'projectDetail'; render(); }; });
     document.querySelectorAll('[data-view-docs-ws]').forEach((el) => { el.onclick = () => { st.selectedProjectId = el.dataset.viewDocsWs; st.page = 'projectDocsWorkspace'; render(); }; });
     document.querySelectorAll('[data-pf]').forEach((el) => { el.onclick = () => { st.allProjectsFilter = el.dataset.pf; render(); }; });
