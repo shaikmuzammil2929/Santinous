@@ -248,11 +248,10 @@
 
     if (st.page === 'dashboard') {
       return `
-        <div class="payment-banner" style="grid-template-columns: 220px repeat(3, 1fr);margin-bottom:16px;">
-          <div class="payment-banner-head">${M.I('payments', 18)}<span>Financial Overview</span></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Payment</div><div class="val">${S.inr(fin.totalValue)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Payment Received</div><div class="val">${S.inr(fin.received)}</div></div>
-          <div class="payment-banner-cell"><div class="lbl">Total Payment Pending</div><div class="val" style="color:#b91c1c;">${S.inr(fin.pending)}</div></div>
+        <div class="kpi-grid-3" style="margin-bottom:16px;">
+          <div class="kpi-card-col" style="background:#eefaf2;border:1px solid #bbf7d0;border-bottom:3px solid #16a34a;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dcfce7;color:#15803d;">${M.I('projects', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.totalValue)}</div></div>
+          <div class="kpi-card-col" style="background:#eff6ff;border:1px solid #bfdbfe;border-bottom:3px solid #2563eb;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">${M.I('payments', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Received</div><div class="kpi-val-num" style="color:#15803d;">${S.inr(fin.received)}</div></div>
+          <div class="kpi-card-col" style="background:#fff7ed;border:1px solid #fed7aa;border-bottom:3px solid #d97706;text-align:center;align-items:center;"><div class="kpi-icon" style="background:#ffedd5;color:#c2410c;">${M.I('attendance', 16)}</div><div class="kpi-label" style="margin:6px 0 2px;">Total Payment Pending</div><div class="kpi-val-num" style="color:#c2410c;">${S.inr(fin.pending)}</div></div>
         </div>
 
         <div class="card">
