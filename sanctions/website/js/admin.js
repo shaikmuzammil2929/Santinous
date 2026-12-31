@@ -625,8 +625,7 @@
                   📚 Projects: ${relProjs.map((p) => p.title).join(', ') || 'None'}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View / Assign Projects</button>
-                  <button type="button" class="chip" data-cust-new-proj="${c.id}">${M.I('plus', 13)} New Project</button>
+                  <button type="button" class="btn-primary btn-sm" data-open-cust-page="${c.id}">${M.I('eye', 13)} View Customer / Credentials</button>
                   <button type="button" class="chip" style="border-color:#fca5a5;color:#b91c1c;" data-del-cust="${c.id}">${M.I('trash', 13)} Delete</button>
                 </div>
               </div>`;
