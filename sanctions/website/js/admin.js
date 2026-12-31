@@ -647,7 +647,7 @@
                 <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
                   ${M.renderAutoPhoto({ id: e.id, title: `${e.name} ${e.designation}`, section: 'Employees' }, e.photo, 'auto-thumb-sm')}
                   <div style="flex:1;min-width:0;">
-                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${e.name}</strong><span class="status-pill ${e.status === 'Active' ? 'st-green' : 'st-red'}">${e.status}</span></div>
+                    <div class="card-title-row" style="margin-bottom:2px;"><strong>${e.name}</strong><button type="button" class="status-pill ${e.status === 'Active' ? 'st-green' : 'st-red'}" style="border:none;cursor:pointer;" title="Click to toggle Active / Inactive" data-toggle-emp-status="${e.id}">${e.status}</button></div>
                     <div style="font-size:11.5px;color:var(--text-500);">${e.empCode} • ${e.designation}</div>
                   </div>
                 </div>
@@ -1593,6 +1593,25 @@
     };
 
     if (document.getElementById('openEditEmpBtn')) document.getElementById('openEditEmpBtn').onclick = () => { st.page = 'editEmployee'; render(); };
+    document.querySelectorAll('[data-toggle-emp-status]').forEach((el) => {
+      el.onclick = async (ev) => {
+        ev.stopPropagation();
+        const emp = d.users.find((u) => u.id === el.dataset.toggleEmpStatus);
+        if (!emp) return;
+        const nextStatus = emp.status === 'Active' ? 'Inactive' : 'Active';
+        try {
+          const { error } = await window.sb.from('employees').update({ status: nextStatus }).eq('id', emp.id);
+          if (error) throw error;
+          if (emp.profileId) {
+            await window.sb.from('profiles').update({ status: nextStatus }).eq('id', emp.profileId);
+          }
+          await S.logActivity(`Changed ${emp.name} status to ${nextStatus}`);
+          await S.loadAllData();
+          S.toast(`${emp.name} is now ${nextStatus}`);
+          render();
+        } catch (err) { S.toast(`Error: ${err.message}`); }
+      };
+    });
     if (document.getElementById('eeSaveBtn')) document.getElementById('eeSaveBtn').onclick = async () => {
       const e = d.users.find((u) => u.id === st.selectedEmployeeId);
       if (!e) return;
