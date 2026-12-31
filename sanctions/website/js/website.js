@@ -196,12 +196,12 @@
         </div></div>`;
       const pFin = S.getProjectFinancials(pr);
       return `
-        <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()" style="padding:0;overflow:hidden;">
-          <div style="background:#15803d;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:16px;">${M.I('payments', 16)} Record Payment</strong>
-            <button type="button" id="mClose" class="icon-btn" style="color:#fff;">✕</button>
+        <div class="modal-overlay" id="mOv" style="padding:10px;"><div class="modal-box" onclick="event.stopPropagation()" style="padding:0;overflow:hidden;max-height:92dvh;display:flex;flex-direction:column;">
+          <div style="background:#15803d;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <strong style="font-size:15.5px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;">${M.I('payments', 16)}<span>Record Payment</span></strong>
+            <button type="button" id="mClose" class="icon-btn" style="color:#fff;width:30px;height:30px;">✕</button>
           </div>
-          <div style="padding:18px;">
+          <div style="padding:14px 16px;overflow-y:auto;flex:1;">
             <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Select Project *</div>
             <div class="input-group"><select id="upProjSel">${d.projects.map((p) => `<option value="${p.id}" ${p.id === pr.id ? 'selected' : ''}>${p.id} — ${p.title}</option>`).join('')}</select></div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
