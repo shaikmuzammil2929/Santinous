@@ -284,6 +284,8 @@
       const ext = (doc.name.split('.').pop() || '').toLowerCase();
       const isImg = ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
       const isPdf = ext === 'pdf';
+      const pr = d.projects.find((x) => x.id === doc.projectId);
+      const canCustReview = user.role === 'customer' && doc.kind === 'drawing' && pr && pr.customerApprovalStatus !== 'Approved';
       return `
         <div class="modal-overlay" id="mOv"><div class="modal-box" onclick="event.stopPropagation()">
           <div class="card-title-row"><strong>Preview: ${doc.name}</strong><button type="button" id="mClose" class="icon-btn">✕</button></div>
@@ -291,7 +293,20 @@
           ${m.signedUrl && isImg ? `<img src="${m.signedUrl}" alt="${doc.name}" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin-bottom:12px;background:#f8fafc;" />`
             : m.signedUrl && isPdf ? `<iframe src="${m.signedUrl}" style="width:100%;height:360px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;"></iframe>`
             : `<div style="padding:18px;text-align:center;background:#f8fafc;border-radius:10px;margin-bottom:12px;font-size:13px;color:var(--text-500);">Preview not available for .${ext} files — click Download below to open.</div>`}
-          <button type="button" class="btn-primary" onclick="window.SanctionsStore.downloadStorageFile('${doc.storagePath || ''}', '${doc.name}')">${M.I('download', 15)} Download Original File</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" class="chip" onclick="window.SanctionsStore.downloadStorageFile('${doc.storagePath || ''}', '${doc.name}')">${M.I('download', 14)} Download</button>
+            ${canCustReview ? `
+              <button type="button" id="modalCustApproveBtn" data-proj-id="${pr.id}" class="btn-primary btn-sm" style="flex:1;">✓ Approved</button>
+              <button type="button" id="modalCustRejectBtn" class="chip" style="border-color:#fca5a5;color:#b91c1c;">✕ Rejected</button>
+            ` : ''}
+          </div>
+          ${canCustReview && m.showRejectBox ? `
+            <div style="margin-top:8px;padding:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;">
+              <div style="font-size:12px;font-weight:700;color:#b91c1c;margin-bottom:6px;">Reason for Rejection *</div>
+              <textarea id="modalCustRejReason" class="textarea-box" placeholder="Enter why this drawing is rejected..." style="margin-bottom:8px;background:#fff;"></textarea>
+              <button type="button" id="modalCustConfirmRejBtn" data-proj-id="${pr.id}" class="btn-primary btn-sm" style="background:#dc2626;">Submit Rejection</button>
+            </div>
+          ` : ''}
         </div></div>`;
     }
 
@@ -779,6 +794,64 @@
       const val = Math.max(0, Number(e.target.value || 0));
       if (document.getElementById('upRecAfter')) document.getElementById('upRecAfter').textContent = S.inr(pFin.received + val);
       if (document.getElementById('upRemAfter')) document.getElementById('upRemAfter').textContent = S.inr(Math.max(0, pFin.remaining - val));
+    };
+
+    if (document.getElementById('modalCustRejectBtn')) document.getElementById('modalCustRejectBtn').onclick = () => {
+      if (st.modal && typeof st.modal === 'object') { st.modal.showRejectBox = !st.modal.showRejectBox; render(); }
+    };
+    if (document.getElementById('modalCustApproveBtn')) document.getElementById('modalCustApproveBtn').onclick = async () => {
+      const pid = document.getElementById('modalCustApproveBtn').dataset.projId;
+      const p = st.data.projects.find((x) => x.id === pid);
+      if (!p) return;
+      try {
+        const upds = { customer_approval_status: 'Approved', customer_approval_at: new Date().toISOString(), approval_stage_index: 5, progress: 90 };
+        const { data: s } = await window.sb.auth.getSession();
+        const tok = s?.session?.access_token;
+        let ok = false;
+        if (tok) {
+          const r = await fetch('/api/update-stage', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+            body: JSON.stringify({ projectId: p.id, updates: upds, historyNote: { status: 'Client Approval: Approved', note: `${user.name} approved design` }, notifyAdminTitle: 'Customer Approved Design', notifyAdminMsg: `${user.name} approved the design for ${p.title}.` }),
+          }).catch(() => null);
+          if (r && r.ok) ok = true;
+        }
+        if (!ok) {
+          const { error } = await window.sb.from('projects').update(upds).eq('id', p.id);
+          if (error) throw error;
+          await S.notify('admin', null, 'Customer Approved Design', `${user.name} approved the design for ${p.title}.`);
+        }
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Customer Approved Design', `${user.name} approved the design for ${p.title}.`);
+        st.modal = null;
+        await S.loadAllData(); S.toast('Design Approved!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
+    };
+    if (document.getElementById('modalCustConfirmRejBtn')) document.getElementById('modalCustConfirmRejBtn').onclick = async () => {
+      const pid = document.getElementById('modalCustConfirmRejBtn').dataset.projId;
+      const p = st.data.projects.find((x) => x.id === pid);
+      const reason = (document.getElementById('modalCustRejReason')?.value || '').trim();
+      if (!p) return;
+      if (!reason) return S.toast('Please enter a reason for rejection.');
+      try {
+        const upds = { customer_approval_status: 'Rejected', customer_approval_feedback: reason, design_status: 'Rejected', approval_stage_index: 3, progress: 65 };
+        const { data: s } = await window.sb.auth.getSession();
+        const tok = s?.session?.access_token;
+        let ok = false;
+        if (tok) {
+          const r = await fetch('/api/update-stage', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+            body: JSON.stringify({ projectId: p.id, updates: upds, historyNote: { status: 'Client Approval: Rejected', note: `${user.name}: ${reason}` }, notifyAdminTitle: 'Client Rejected Design', notifyAdminMsg: `${p.title}: ${reason}` }),
+          }).catch(() => null);
+          if (r && r.ok) ok = true;
+        }
+        if (!ok) {
+          const { error } = await window.sb.from('projects').update(upds).eq('id', p.id);
+          if (error) throw error;
+          await S.notify('admin', null, 'Client Rejected Design', `${p.title}: ${reason}`);
+        }
+        for (const eid of (p.employeeIds || [])) await S.notify('employee', eid, 'Client Rejected Design', `${p.title}: ${reason}`);
+        st.modal = null;
+        await S.loadAllData(); S.toast('Rejection reason sent to Admin & Employee!'); render();
+      } catch (err) { S.toast(`Error: ${err.message}`); }
     };
 
     if (document.getElementById('mSaveBtn')) document.getElementById('mSaveBtn').onclick = async () => {
