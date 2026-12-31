@@ -533,7 +533,7 @@
       return `${window.location.origin}/`;
     },
 
-    buildWhatsAppMessage(u, setupLink) {
+    buildWhatsAppMessage(u, loginPassword) {
       const loginUrl = this.getLoginUrl();
       const lines = ['Welcome to Sanctions Project!', '', `Name: ${u.name}`];
       if (u.role === 'employee') {
@@ -541,10 +541,14 @@
         lines.push(`Role: ${u.designation || u.empRole || 'Employee'}`);
       }
       lines.push(
-        `Username: ${u.username || u.email || u.phone}`,
-        `Mobile: ${u.phone}`,
-        `Email: ${u.email || '—'}`,
         `Login URL: ${loginUrl}`,
+        `Login Email: ${u.email || '—'}`,
+        `Login Mobile: ${u.phone || '—'}`,
+      );
+      if (loginPassword) {
+        lines.push(`Login Password: ${loginPassword}`);
+      }
+      lines.push(
         '',
         'Your account has been created successfully.',
         '',
