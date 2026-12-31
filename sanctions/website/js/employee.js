@@ -151,23 +151,25 @@
               { idx: 0, label: 'Deal Won', val: 'Completed', editable: false },
               { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
               { idx: 2, label: 'Documents', val: hasDocs ? 'Received' : 'Pending', editable: false },
-              { idx: 3, label: 'Site Designs', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending'), editable: true },
+              { idx: 3, label: 'Site Designs', val: p.designStatus || 'Pending', editable: true },
               { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending'), editable: false },
               { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
             ];
             return `
               <div class="timeline">
                 ${empStages.map((s) => {
-                  const isDone = s.val === 'Completed' || s.val === 'Received';
-                  const cls = isDone ? 'done' : s.val === 'In Progress' ? 'active' : 'pending';
-                  const pillCls = isDone ? 'st-green' : s.val === 'In Progress' ? 'st-blue' : 'st-amber';
+                  const isDone = s.val === 'Completed' || s.val === 'Received' || s.val === 'Approved';
+                  const isErr = s.val === 'Rejected' || s.val === 'Revision Required';
+                  const cls = isDone ? 'done' : (s.val === 'In Progress' || s.val === 'Awaiting Approval') ? 'active' : 'pending';
+                  const pillCls = isDone ? 'st-green' : isErr ? 'st-red' : (s.val === 'In Progress' || s.val === 'Awaiting Approval') ? 'st-blue' : 'st-amber';
                   return `
                     <div class="tl-item ${cls}">
                       <div class="tl-line"></div>
                       <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
                       <div class="tl-body" style="align-items:center;flex-wrap:wrap;gap:6px;">
                         <span class="tl-title">${s.idx + 1}. ${s.label}</span>
-                        ${s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
+                        ${s.idx === 3 ? `<span class="status-pill ${pillCls}">${s.val}</span><button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate" style="padding:4px 10px;font-size:12px;">${M.I('upload', 12)} Upload Drawings</button>`
+                          : s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                         </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}
                         ${s.idx === 2 && pDocs.length ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${pDocs.map((doc) => `<button type="button" class="chip" style="border-color:var(--green-600);color:var(--green-700);background:var(--green-50);" data-dl-ed="${doc.id}">${M.I('download', 12)} Download ${doc.name}</button>`).join('')}</div>` : ''}
@@ -199,7 +201,7 @@
           <div class="card-title-row" style="margin-bottom:8px;">
             <h3 class="card-title">Design & Drawing Submissions (${pSubs.length})</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate">${M.I('drawings', 14)} Upload Design / Submit for Approval</button>
+              <button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate">${M.I('drawings', 14)} Upload Drawings</button>
               <button type="button" class="chip" data-open-modal="raiseQuery">${M.I('queries', 14)} Raise Document Query</button>
             </div>
           </div>
@@ -211,10 +213,10 @@
                   <div style="flex:1;min-width:200px;">
                     <strong>Submission ${u.submissionNo || 1}: ${u.title}</strong>
                     <div style="font-size:11.5px;color:var(--text-500);">${u.date} ${u.time || ''} • ${u.remarks}</div>
-                    ${u.adminRemarks ? `<div style="font-size:12px;color:#b91c1c;margin-top:4px;"><strong>Admin Feedback:</strong> ${u.adminRemarks}</div>` : ''}
+                    ${u.adminRemarks ? `<div style="font-size:12px;color:#b91c1c;margin-top:4px;"><strong>Admin Rejection / Feedback:</strong> ${u.adminRemarks}</div>` : ''}
                   </div>
                   <span class="status-pill ${pill}">${u.status}</span>
-                  ${u.status === 'Rejected' || u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">Upload Revised Drawing</button>` : ''}
+                  ${u.status === 'Rejected' || u.status === 'Modification Requested' ? `<button type="button" class="btn-primary btn-sm" data-resub-upd="${u.id}">${M.I('upload', 13)} Upload Drawings (Submission ${u.submissionNo || 1} Revised)</button>` : ''}
                 </div>`;
             }).join('') || '<div style="font-size:13px;color:var(--text-500);">No drawing submissions yet.</div>'}
           </div>

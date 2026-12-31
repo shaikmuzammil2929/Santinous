@@ -197,15 +197,20 @@
 
         <div class="card">
           <div class="card-title-row" style="margin-bottom:8px;">
-            <h3 class="card-title">Approved Drawings for Your Review (${approvedDrawings.length})</h3>
-            <span class="status-pill ${p.customerApprovalStatus === 'Approved' ? 'st-green' : 'st-amber'}">${p.customerApprovalStatus}</span>
+            <h3 class="card-title">Approved Designs (${approvedDrawings.length})</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              ${(st.viewedDrawings || []).length ? `<span class="status-pill st-blue">Viewed Designs (${(st.viewedDrawings || []).length})</span>` : ''}
+              <span class="status-pill ${p.customerApprovalStatus === 'Approved' ? 'st-green' : 'st-amber'}">${p.customerApprovalStatus}</span>
+            </div>
           </div>
           ${approvedDrawings.length ? `
             <div class="list-stack">
               ${approvedDrawings.map((u) => `
                 <div class="list-row" style="flex-wrap:wrap;">
                   <div style="flex:1;min-width:180px;"><strong>Submission ${u.submissionNo || 1}: ${u.title}</strong><div style="font-size:11.5px;color:var(--text-500);">${u.date} • ${u.remarks}</div></div>
-                  ${(u.attachedFiles || []).map((sp, i) => `<button type="button" class="chip" data-dl-path="${sp}">${M.I('download', 13)} Drawing ${i + 1}</button>`).join('')}
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${(u.attachedFiles || []).map((sp, i) => `<button type="button" class="btn-primary btn-sm" data-cust-view-drw="${sp}">${M.I('eye', 13)} View Drawing ${i + 1}</button><button type="button" class="chip" data-dl-path="${sp}">${M.I('download', 13)} Download</button>`).join('')}
+                  </div>
                 </div>`).join('')}
             </div>
             ${p.customerApprovalStatus !== 'Approved' ? `
@@ -356,6 +361,27 @@
     document.querySelectorAll('[data-dl-path]').forEach((el) => {
       el.onclick = async () => {
         try { await S.downloadStorageFile(el.dataset.dlPath, el.dataset.dlPath.split('/').pop()); } catch (err) { S.toast(`Download error: ${err.message}`); }
+      };
+    });
+    document.querySelectorAll('[data-cust-view-drw]').forEach((el) => {
+      el.onclick = async () => {
+        const sp = el.dataset.custViewDrw;
+        st.viewedDrawings = st.viewedDrawings || [];
+        if (!st.viewedDrawings.includes(sp)) st.viewedDrawings.push(sp);
+        try {
+          const { data } = await window.sb.storage.from('sanctions-files').createSignedUrl(sp, 180);
+          const signedUrl = data?.signedUrl || '';
+          const doc = d.documents.find((x) => x.storagePath === sp);
+          if (doc) {
+            st.modal = { type: 'previewDoc', docId: doc.id, signedUrl };
+            render();
+          } else if (signedUrl) {
+            window.open(signedUrl, '_blank');
+            render();
+          } else {
+            S.toast('Unable to preview drawing.');
+          }
+        } catch (err) { S.toast(`Preview error: ${err.message}`); }
       };
     });
     if (document.getElementById('custApproveDesignBtn')) document.getElementById('custApproveDesignBtn').onclick = async () => {

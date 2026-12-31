@@ -1385,15 +1385,18 @@
         if (error) throw error;
         if (u.submissionType !== 'Stage Approval') {
           await window.sb.from('projects').update({
-            design_status: decision === 'Approved' ? 'Approved' : 'Revision Required',
+            design_status: decision === 'Approved' ? 'Approved' : decision === 'Rejected' ? 'Rejected' : 'Revision Required',
             approval_stage_index: decision === 'Approved' ? 4 : 3,
             progress: decision === 'Approved' ? 80 : 60,
           }).eq('id', u.projectId);
         }
         if (decision === 'Approved') {
+          for (const sp of (u.attachedFiles || [])) {
+            await window.sb.from('documents').update({ customer_visible: true }).eq('storage_path', sp);
+          }
           const pr = d.projects.find((p) => p.id === u.projectId);
           for (const cid of (pr?.customerIds || [])) {
-            await S.notify('customer', cid, 'Design Ready for Approval', `${u.title} has been approved by Admin and is ready for your review.`);
+            await S.notify('customer', cid, 'Approved Designs Ready', `${u.title} has been approved by Admin and is ready for your review.`);
           }
         }
         if (error) throw error;
