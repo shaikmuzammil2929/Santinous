@@ -853,11 +853,9 @@
       });
       return `
         <div class="page-head"><h1 class="page-title">TASKS APPROVAL</h1></div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
-          <div class="search-bar" style="flex:1;min-width:220px;margin-bottom:0;">${M.I('search', 16)}<input id="appSearchInp" value="${st.approvalSearch}" placeholder="Search by Project, Employee, Customer or Submission Title..." /></div>
-          <select id="appFilterSelect" class="chip" style="height:42px;border-radius:12px;padding:0 12px;">
-            ${['All', 'Pending', 'Approved', 'Rejected', 'Modification Requested'].map((f) => `<option value="${f}" ${st.approvalFilter === f ? 'selected' : ''}>${f}</option>`).join('')}
-          </select>
+        <div class="search-bar">${M.I('search', 16)}<input id="appSearchInp" value="${st.approvalSearch}" placeholder="Search by Project, Employee, Customer or Submission Title..." /></div>
+        <div class="chips-scroll">
+          ${['All', 'Pending', 'Approved', 'Rejected', 'Modification Requested'].map((f) => `<button type="button" class="chip ${st.approvalFilter === f ? 'active' : ''}" data-af="${f}">${f} (${f === 'All' ? d.updateApprovals.length : d.updateApprovals.filter((x) => x.status === f).length})</button>`).join('')}
         </div>
         <div class="list-stack">
           ${subs.map((u) => {
