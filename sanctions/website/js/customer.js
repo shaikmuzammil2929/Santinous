@@ -113,7 +113,7 @@
               <div class="progress-track" style="margin-bottom:10px;"><div class="progress-fill" style="width:${p.progress}%"></div></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn-primary btn-sm" data-cust-proj="${p.id}">Project Details & Timeline</button>
-                <button type="button" class="chip" data-open-modal="custUploadDoc">Upload Document</button>
+                <button type="button" class="btn-primary btn-sm" data-cust-proj="${p.id}">View Status</button>
                 <button type="button" class="chip" data-open-modal="raiseQuery">Raise Query</button>
               </div>
             </div>`).join('')}
