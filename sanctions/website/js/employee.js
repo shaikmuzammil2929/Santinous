@@ -170,7 +170,7 @@
                       <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
                       <div class="tl-body" style="align-items:center;flex-wrap:wrap;gap:6px;">
                         <span class="tl-title">${s.idx + 1}. ${s.label}</span>
-                        ${s.idx === 3 ? `<span class="status-pill ${pillCls}">${s.val}</span><button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate" style="padding:4px 10px;font-size:12px;">${M.I('upload', 12)} Upload Drawings</button>`
+                        ${s.idx === 3 ? `<span class="status-pill ${pillCls}">${s.val}</span><button type="button" class="btn-primary btn-sm" data-open-modal="empSubmitUpdate" style="padding:4px 10px;font-size:12px;">${M.I('upload', 12)} Upload Drawings</button>${siteDrawings.length ? `<button type="button" class="chip" data-dl-ed="${siteDrawings[0].id}" style="padding:4px 10px;font-size:12px;">${M.I('eye', 12)} View Designs</button>` : ''}`
                           : s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                         </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}

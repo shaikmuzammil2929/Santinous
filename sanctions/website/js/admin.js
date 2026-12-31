@@ -920,7 +920,7 @@
         </div>
         <div class="grid-2">
           <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Documents (${pDocs.length})</h3><div class="list-stack">${pDocs.map((doc) => `<div class="list-row"><strong style="flex:1;">${doc.name}</strong><button type="button" class="chip" data-dl-doc="${doc.id}">Download</button></div>`).join('') || 'No documents.'}</div></div>
-          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Drawings (${pDrws.length})</h3><div class="list-stack">${pDrws.map((drw) => `<div class="list-row"><strong style="flex:1;">${drw.name} ${drw.drawingNumber ? `(${drw.drawingNumber})` : ''}</strong><button type="button" class="btn-primary btn-sm" data-dl-doc="${drw.id}">${M.I('download', 13)} Download</button></div>`).join('') || 'No drawings.'}</div></div>
+          <div class="card"><h3 class="card-title" style="margin-bottom:8px;">Drawings (${pDrws.length || (u.attachedFiles || []).length})</h3><div class="list-stack">${pDrws.map((drw) => `<div class="list-row"><strong style="flex:1;">${drw.name} ${drw.drawingNumber ? `(${drw.drawingNumber})` : ''}</strong><button type="button" class="chip" data-prev-file="${drw.id}">${M.I('eye', 13)} View Design</button><button type="button" class="btn-primary btn-sm" data-dl-doc="${drw.id}">${M.I('download', 13)} Download</button></div>`).join('') || (u.attachedFiles || []).map((sp, i) => `<div class="list-row"><strong style="flex:1;">Drawing ${i + 1}: ${sp.split('/').pop()}</strong><button type="button" class="btn-primary btn-sm" data-dl-path="${sp}">${M.I('download', 13)} Download</button></div>`).join('') || 'No drawings.'}</div></div>
         </div>
         <div class="card">
           <h3 class="card-title" style="margin-bottom:8px;">Site Visit Details (${pVisits.length})</h3>
@@ -1221,12 +1221,15 @@
       ` : ''}
 
       ${(pSubs.length || siteDrawings.length) ? `
-        <div class="card" style="background:#eff6ff;border:1px solid #bfdbfe;margin-bottom:14px;">
+        <div class="card" id="admSiteDesignsCard" style="background:#eff6ff;border:1px solid #bfdbfe;margin-bottom:14px;">
           <div class="card-title-row" style="margin-bottom:8px;">
-            <strong style="font-size:13.5px;color:#1d4ed8;">${M.I('drawings', 15)} Site Designs (${pSubs.length} submissions)</strong>
-            <span class="status-pill ${p.designStatus === 'Approved' ? 'st-green' : p.designStatus === 'Rejected' ? 'st-red' : 'st-blue'}">${p.designStatus || 'Pending'}</span>
+            <strong style="font-size:13.5px;color:#1d4ed8;">${M.I('drawings', 15)} Site Designs (${pSubs.length})</strong>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              ${siteDrawings[0] ? `<button type="button" class="btn-primary btn-sm" data-prev-file="${siteDrawings[0].id}">${M.I('eye', 13)} View Designs</button>` : ''}
+              <span class="status-pill ${p.designStatus === 'Approved' ? 'st-green' : p.designStatus === 'Rejected' ? 'st-red' : 'st-blue'}">${p.designStatus || 'Pending'}</span>
+            </div>
           </div>
-          ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-prev-file="${doc.id}">${M.I('eye', 13)} View ${doc.name}</button><button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download</button>`).join('')}</div>` : ''}
+          ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-prev-file="${doc.id}">${M.I('eye', 13)} View Design: ${doc.name}</button><button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download</button>`).join('')}</div>` : ''}
           <div class="list-stack">
             ${pSubs.map((u) => {
               const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
