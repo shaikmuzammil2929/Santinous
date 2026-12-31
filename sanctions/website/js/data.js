@@ -548,8 +548,6 @@
         '',
         'Your account has been created successfully.',
         '',
-        `Password Setup: ${setupLink || loginUrl}`,
-        '',
         'Thank you,',
         'Sanctions Project Team'
       );
