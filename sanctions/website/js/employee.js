@@ -25,7 +25,7 @@
     const d = st.data;
     const empRec = d.users.find((u) => u.role === 'employee' && (u.profileId === user.id || u.id === user.id));
     const empId = empRec?.id || user.id;
-    const empCode = empRec?.empCode || user.empCode || 'EMP-001';
+    const empCode = empRec?.empCode || user.empCode || '';
     const empDesig = empRec?.designation || user.designation || 'Team Member';
     const empWorkMode = empRec?.workMode || user.work_mode || user.workMode || 'Work From Office';
     const empPhoto = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=85';
