@@ -1220,7 +1220,7 @@
             <strong style="font-size:13.5px;color:#1d4ed8;">${M.I('drawings', 15)} Site Designs (${pSubs.length} submissions)</strong>
             <span class="status-pill ${p.designStatus === 'Approved' ? 'st-green' : p.designStatus === 'Rejected' ? 'st-red' : 'st-blue'}">${p.designStatus || 'Pending'}</span>
           </div>
-          ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download ${doc.name}</button>`).join('')}</div>` : ''}
+          ${siteDrawings.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${siteDrawings.map((doc) => `<button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-prev-file="${doc.id}">${M.I('eye', 13)} View ${doc.name}</button><button type="button" class="chip" style="border-color:#2563eb;color:#1d4ed8;background:#fff;" data-dl-doc="${doc.id}">${M.I('download', 13)} Download</button>`).join('')}</div>` : ''}
           <div class="list-stack">
             ${pSubs.map((u) => {
               const pill = u.status === 'Approved' ? 'st-green' : u.status === 'Rejected' || u.status === 'Modification Requested' ? 'st-red' : 'st-amber';
