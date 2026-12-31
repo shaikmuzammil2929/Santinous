@@ -164,9 +164,9 @@
                       <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
                       <div class="tl-body" style="align-items:center;">
                         <span class="tl-title">${s.idx + 1}. ${s.label}</span>
-                        <select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
+                        ${s.idx === 0 ? `<span class="status-pill st-green">Completed</span>` : `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                        </select>
+                        </select>`}
                       </div>
                     </div>`;
                 }).join('')}
