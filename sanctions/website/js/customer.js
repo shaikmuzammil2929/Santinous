@@ -167,6 +167,12 @@
               <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
               <div class="step-meta" style="flex:1;min-width:0;"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
               ${idx === 2 && !hasDocs ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc" onclick="event.stopPropagation()" style="flex-shrink:0;">${M.I('upload', 13)} Upload Documents</button>` : ''}
+              ${idx === 3 && (hasApprovedDesigns || p.designStatus === 'Approved') ? (() => {
+                const firstDrwPath = approvedDrawings[0]?.attachedFiles?.[0] || approvedDrawingDocs[0]?.storagePath || '';
+                return firstDrwPath
+                  ? `<button type="button" class="chip" data-cust-view-drw="${firstDrwPath}" onclick="event.stopPropagation()" style="border-color:var(--green-600);color:var(--green-700);background:#fff;flex-shrink:0;">${M.I('eye', 13)} View Drawings</button>`
+                  : `<button type="button" class="chip" onclick="event.stopPropagation();document.getElementById('custApprovedDesignsCard')?.scrollIntoView({behavior:'smooth'})" style="border-color:var(--green-600);color:var(--green-700);background:#fff;flex-shrink:0;">${M.I('eye', 13)} View Drawings</button>`;
+              })() : ''}
             </div>`).join('')}
         </div>
 
@@ -201,7 +207,7 @@
           ${pComms.length ? `<div style="margin-top:10px;font-size:12.5px;background:#fffbeb;padding:10px;border-radius:10px;"><strong>Document Queries:</strong> ${pComms.map((q) => `${q.title}: ${q.desc}`).join(' | ')}</div>` : ''}
         </div>
 
-        <div class="card">
+        <div class="card" id="custApprovedDesignsCard">
           <div class="card-title-row" style="margin-bottom:8px;">
             <h3 class="card-title">Approved Designs — Client Approval (${approvedDrawings.length || approvedDrawingDocs.length})</h3>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
