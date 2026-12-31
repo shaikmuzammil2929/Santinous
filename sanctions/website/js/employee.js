@@ -147,26 +147,27 @@
           </div>
           ${(() => {
             const empStages = [
-              { idx: 0, label: 'Deal Won', val: 'Completed' },
-              { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending' },
-              { idx: 2, label: 'Documents Received', val: p.docsReceivedStatus || 'Pending' },
-              { idx: 3, label: 'Design in Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending') },
-              { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending') },
-              { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending' },
+              { idx: 0, label: 'Deal Won', val: 'Completed', editable: false },
+              { idx: 1, label: 'Site Visit', val: p.siteVisitStatus || 'Pending', editable: true },
+              { idx: 2, label: 'Documents Received', val: p.docsReceivedStatus === 'Completed' ? 'Completed' : 'Pending', editable: false },
+              { idx: 3, label: 'Design in Progress', val: p.designStatus === 'Approved' ? 'Completed' : (p.designStatus === 'In Progress' || p.designStatus === 'Awaiting Approval' ? 'In Progress' : 'Pending'), editable: true },
+              { idx: 4, label: 'Client Approval', val: p.customerApprovalStatus === 'Approved' ? 'Completed' : (p.customerApprovalStatus === 'In Progress' ? 'In Progress' : 'Pending'), editable: false },
+              { idx: 5, label: 'Completed', val: p.status === 'Completed' ? 'Completed' : 'Pending', editable: false },
             ];
             return `
               <div class="timeline">
                 ${empStages.map((s) => {
                   const cls = s.val === 'Completed' ? 'done' : s.val === 'In Progress' ? 'active' : 'pending';
+                  const pillCls = s.val === 'Completed' ? 'st-green' : s.val === 'In Progress' ? 'st-blue' : 'st-amber';
                   return `
                     <div class="tl-item ${cls}">
                       <div class="tl-line"></div>
                       <div class="tl-dot">${cls === 'done' ? '✓' : cls === 'active' ? '•' : s.idx + 1}</div>
                       <div class="tl-body" style="align-items:center;">
                         <span class="tl-title">${s.idx + 1}. ${s.label}</span>
-                        ${s.idx === 0 ? `<span class="status-pill st-green">Completed</span>` : `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
+                        ${s.editable ? `<select class="chip" data-emp-stage="${s.idx}" data-proj-id="${p.id}" style="padding:4px 10px;font-size:12px;">
                           ${['Completed', 'In Progress', 'Pending'].map((opt) => `<option value="${opt}" ${s.val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-                        </select>`}
+                        </select>` : `<span class="status-pill ${pillCls}">${s.val}</span>`}
                       </div>
                     </div>`;
                 }).join('')}
@@ -222,9 +223,9 @@
             ${pDocs.map((doc) => `
               <div class="list-row">
                 <div class="row-icon">${doc.kind === 'drawing' ? M.I('drawings', 15) : M.I('documents', 15)}</div>
-                <div style="flex:1;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.type} • By ${doc.uploadedBy}</div></div>
-                <button type="button" class="chip" data-dl-ed="${doc.id}">${M.I('download', 13)} Download</button>
-              </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">No files uploaded for this project yet.</div>'}
+                <div style="flex:1;min-width:0;"><strong>${doc.name}</strong><div style="font-size:11.5px;color:var(--text-500);">${doc.kind.toUpperCase()} • ${doc.type} • By ${doc.uploadedBy}</div></div>
+                <button type="button" class="btn-primary btn-sm" data-dl-ed="${doc.id}">${M.I('download', 13)} Download</button>
+              </div>`).join('') || '<div style="font-size:13px;color:var(--text-500);">Awaiting customer documents. Download will appear here once uploaded.</div>'}
           </div>
         </div>`;
     }

@@ -143,11 +143,28 @@
           <span class="status-pill ${p.status === 'On Hold' ? 'st-amber' : p.status === 'Completed' ? 'st-green' : 'st-blue'}">${p.status}</span>
         </div>
 
+        <div class="card" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;border:none;box-shadow:0 12px 28px rgba(15,23,42,0.18);">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            ${M.renderAutoPhoto({ id: p.id, title: p.title, location: p.location, section: 'All Projects' }, p.coverImg, 'auto-thumb')}
+            <div style="flex:1;min-width:180px;">
+              <div style="font-size:11.5px;color:#86efac;font-weight:700;">${p.id} • ${p.type || 'Sanctions Project'}</div>
+              <div style="font-size:18px;font-weight:800;margin:2px 0;">${p.title}</div>
+              <div style="font-size:12.5px;color:#cbd5e1;">📍 ${p.location || 'Site Address'}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:22px;font-weight:800;color:#86efac;">${p.progress || 0}%</div>
+              <div style="font-size:11px;color:#cbd5e1;">Overall Progress</div>
+            </div>
+          </div>
+          <div class="progress-track" style="margin-top:12px;background:rgba(255,255,255,0.15);"><div class="progress-fill" style="width:${p.progress || 0}%"></div></div>
+        </div>
+
         <div class="pipeline-stepper">
           ${stageStates.map((s, idx) => `
             <div class="step-node ${s.state}" data-cust-stage="${idx}" style="cursor:pointer;${activeStageIdx === idx ? 'background:#f0fdf4;border-radius:10px;padding:6px 8px;border:1px solid #bbf7d0;' : ''}">
               <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
-              <div class="step-meta"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
+              <div class="step-meta" style="flex:1;min-width:0;"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
+              ${idx === 2 ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc" onclick="event.stopPropagation()" style="flex-shrink:0;">${M.I('upload', 13)} Upload Documents</button>` : ''}
             </div>`).join('')}
         </div>
 
