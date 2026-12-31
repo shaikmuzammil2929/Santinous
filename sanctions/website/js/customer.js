@@ -164,7 +164,7 @@
             <div class="step-node ${s.state}" data-cust-stage="${idx}" style="cursor:pointer;${activeStageIdx === idx ? 'background:#f0fdf4;border-radius:10px;padding:6px 8px;border:1px solid #bbf7d0;' : ''}">
               <div class="step-circle">${s.state === 'done' ? '✓' : idx + 1}</div>
               <div class="step-meta" style="flex:1;min-width:0;"><span class="step-title">${s.title}</span><span class="step-sub">${s.label}</span></div>
-              ${idx === 2 ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc" onclick="event.stopPropagation()" style="flex-shrink:0;">${M.I('upload', 13)} Upload Documents</button>` : ''}
+              ${idx === 2 && !hasDocs ? `<button type="button" class="btn-primary btn-sm" data-open-modal="custUploadDoc" onclick="event.stopPropagation()" style="flex-shrink:0;">${M.I('upload', 13)} Upload Documents</button>` : ''}
             </div>`).join('')}
         </div>
 
